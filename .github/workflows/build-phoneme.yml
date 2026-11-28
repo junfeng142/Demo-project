@@ -56,7 +56,7 @@ jobs:
     - name: Compile the firmware
       id: compile
       run: |
-        cd $PKG_NAME && chmod +x ./buidl_opk.sh
+        cd $PKG_NAME && chmod +x ./build_opk.sh
         ./build_opk.sh
         echo "status=success" >> $GITHUB_OUTPUT
         echo "DEVICE_NAME=$PKG_NAME" >> $GITHUB_ENV
