@@ -1,6 +1,476 @@
-diff -uprN a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/configuration/configuration_xml/sdl/constants.xml b/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/configuration/configuration_xml/sdl/constants.xml
---- a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/configuration/configuration_xml/sdl/constants.xml	2026-09-29 10:32:19.562134646 +0800
-+++ b/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/configuration/configuration_xml/sdl/constants.xml	2026-09-29 10:35:55.232134325 +0800
+diff -uprN a/build.sh b/build.sh
+--- a/build.sh	2026-11-28 15:55:14.865019943 +0800
++++ b/build.sh	2026-11-28 15:56:01.105019511 +0800
+@@ -36,7 +36,7 @@ case "$target" in
+         export FUNKEY_SDK_DIR=${FUNKEY_SDK_DIR:-$ROOT/FunKey-sdk-2.3.0}
+         "$ROOT/scripts/build-funkey.sh"
+         if [ -n "$package" ]; then
+-            FUNKEY_CC=${FUNKEY_CC:-$FUNKEY_SDK_DIR/bin/arm-funkey-linux-musleabihf-gcc} \
++            FUNKEY_CC=${FUNKEY_CC:-$FUNKEY_SDK_DIR/bin/arm-funkey-linux-gnueabihf-gcc} \
+                 "$ROOT/launchers/funkey/package.sh"
+         fi
+         ;;
+diff -uprN a/build_opk.sh b/build_opk.sh
+--- a/build_opk.sh	1970-01-01 08:00:00.000000000 +0800
++++ b/build_opk.sh	2026-11-28 18:08:23.414945151 +0800
+@@ -0,0 +1,3 @@
++#!/bin/bash
++
++HOST_LINK_FLAGS="-m32 -pthread /opt/fmodshim.o" JDK_DIR=/opt/zulu7.24.0.1-jdk7.0.191-linux_x64 FUNKEY_SDK_DIR=/opt/FunKey-sdk-2.3.0 ./build.sh funkey package
+diff -uprN a/launchers/funkey/package.sh b/launchers/funkey/package.sh
+--- a/launchers/funkey/package.sh	2026-11-28 15:59:39.665017464 +0800
++++ b/launchers/funkey/package.sh	2026-11-28 16:00:33.555016960 +0800
+@@ -175,12 +175,12 @@ build_doja_support() {
+     find "$DOJA_STUB_SRC" -maxdepth 1 -name 'NOTICE-*' -exec cp {} "$STAGE/lib/" \;
+ }
+ 
+-if [ -z "$FUNKEY_CC" ] && command -v arm-funkey-linux-musleabihf-gcc >/dev/null 2>&1; then
+-    FUNKEY_CC=$(command -v arm-funkey-linux-musleabihf-gcc)
++if [ -z "$FUNKEY_CC" ] && command -v arm-funkey-linux-gnueabihf-gcc >/dev/null 2>&1; then
++    FUNKEY_CC=$(command -v arm-funkey-linux-gnueabihf-gcc)
+ fi
+ 
+-if [ -z "$FUNKEY_CC" ] && [ -x "${FUNKEY_SDK_DIR:-$ROOT/FunKey-sdk-2.3.0}/bin/arm-funkey-linux-musleabihf-gcc" ]; then
+-    FUNKEY_CC=${FUNKEY_SDK_DIR:-$ROOT/FunKey-sdk-2.3.0}/bin/arm-funkey-linux-musleabihf-gcc
++if [ -z "$FUNKEY_CC" ] && [ -x "${FUNKEY_SDK_DIR:-$ROOT/FunKey-sdk-2.3.0}/bin/arm-funkey-linux-gnueabihf-gcc" ]; then
++    FUNKEY_CC=${FUNKEY_SDK_DIR:-$ROOT/FunKey-sdk-2.3.0}/bin/arm-funkey-linux-gnueabihf-gcc
+ fi
+ 
+ if [ ! -x "$MIDP_BIN/runMidlet" ] && [ ! -s "$RUNMIDLET_FALLBACK" ]; then
+@@ -311,7 +311,7 @@ cp -R "$BUILD/midp/appdb" "$STAGE/appdb"
+ echo "Compiling SDL launcher (browser mode)"
+ 
+ FUNKEY_SDK_DIR=${FUNKEY_SDK_DIR:-$(dirname "$(dirname "$FUNKEY_CC")")}
+-SYSROOT=$FUNKEY_SDK_DIR/arm-funkey-linux-musleabihf/sysroot
++SYSROOT=$FUNKEY_SDK_DIR/arm-funkey-linux-gnueabihf/sysroot
+ LAUNCH_SRC=$HERE/pm-launch.c
+ if [ -f "$LAUNCH_SRC" ]; then
+     pm_dir_define=$(printf '%s' "$APP_DIR" | sed 's/"/\\"/g')
+diff -uprN a/launchers/funkey/pm-launch.c b/launchers/funkey/pm-launch.c
+--- a/launchers/funkey/pm-launch.c	2026-11-28 16:05:53.125013968 +0800
++++ b/launchers/funkey/pm-launch.c	2026-11-28 16:39:45.344994941 +0800
+@@ -14,12 +14,13 @@
+ #include <ctype.h>
+ #include <sys/stat.h>
+ #include <sys/wait.h>
++#include <sys/mount.h>
+ #include <unistd.h>
+ 
+ #include "pm-unicode-font.h"
+ 
+ /* ── screen ─────────────────────────────────────────── */
+-#define SCR_W  240
++#define SCR_W  320
+ #define SCR_H  240
+ 
+ /* ── directories ────────────────────────────────────── */
+@@ -27,11 +28,12 @@
+ #define PM_DIR "/mnt/FunKey/.pm"
+ #endif
+ #ifndef BROWSE_DIR
+-#define BROWSE_DIR "/mnt/java"
++#define BROWSE_DIR "/mnt/JAVA"
+ #endif
+ #define BIND_DIR   PM_DIR "/keybinds"
+ #define BIN_DIR    PM_DIR "/bin"
+ #define RMS_DIR    PM_DIR "/rms"
++#define JAD_DIR    PM_DIR "/jad"
+ #define FAVORITES_FILE PM_DIR "/favorites.txt"
+ #define DEBUG_FILE     PM_DIR "/debug.cfg"
+ #define RESTART_FLAG   PM_DIR "/restart-request"
+@@ -322,6 +324,7 @@ static const FpsPreset fps_limits[] = {
+ #define GAME_STR_MAX 1024
+ typedef struct {
+     char *path;
++    char orig_path[PATH_MAX];      /* 原始游戏路径，绑定挂载后仍保持不变 */
+     char label[GAME_STR_MAX];
+     char config[GAME_STR_MAX];
+     char title[128];
+@@ -551,6 +554,10 @@ static int pm_stringColor(SDL_Surface *d
+ #define stringColor pm_stringColor
+ 
+ /* ── forward decls ──────────────────────────────────── */
++static unsigned int j2me_path_hash(const char *path);
++static void ensure_ascii_link(int idx);
++static void unmount_game_mount(int idx);
++static int mounted_jad_exists(int idx);
+ static void scan_games(void);
+ static void load_binds(const char *game_name, const char *jar_path);
+ static void save_binds(const char *game_name);
+@@ -587,6 +594,7 @@ static void sanitize_config_name(char *t
+ static void add_folder(const char *full_path, const char *name) {
+     if (!grow_games()) return;
+     games[game_count].path = strdup(full_path);
++    games[game_count].orig_path[0] = '\0';
+     snprintf(games[game_count].label, sizeof(games[game_count].label), "%s/", name);
+     games[game_count].config[0] = '\0';
+     games[game_count].title[0] = '\0';
+@@ -605,6 +613,7 @@ static void add_folder(const char *full_
+ static void add_favorites_folder(void) {
+     if (!grow_games()) return;
+     games[game_count].path = strdup("");
++    games[game_count].orig_path[0] = '\0';
+     snprintf(games[game_count].label, sizeof(games[game_count].label), "* Favorites *");
+     games[game_count].config[0] = '\0';
+     games[game_count].title[0] = '\0';
+@@ -796,6 +805,7 @@ static void add_game(const char *full_pa
+         snprintf(rel_path, sizeof(rel_path), "%s", name);
+     }
+     games[game_count].path = strdup(full_path);
++    snprintf(games[game_count].orig_path, sizeof(games[game_count].orig_path), "%s", full_path);
+     snprintf(games[game_count].label, sizeof(games[game_count].label), "%s", name);
+     snprintf(games[game_count].config, sizeof(games[game_count].config), "%s", rel_path);
+     sanitize_config_name(games[game_count].config);
+@@ -974,7 +984,6 @@ static void scan_favorites(void) {
+ }
+ 
+ static const char *entry_name(const GameEntry *g) {
+-    if (!g->is_dir && g->title[0] != '\0') return g->title;
+     return g->label;
+ }
+ 
+@@ -1010,15 +1019,7 @@ static void scan_games(void) {
+ }
+ 
+ static const char *game_display_name(int idx) {
+-    if (idx >= 0 && idx < game_count && games[idx].is_dir) {
+-        return games[idx].label;
+-    }
+-    if (idx >= 0 && idx < game_count && games[idx].title[0] != '\0') {
+-        return games[idx].title;
+-    }
+-    if (idx >= 0 && idx < game_count) {
+-        return games[idx].label;
+-    }
++    if (idx >= 0 && idx < game_count) return games[idx].label;
+     return "";
+ }
+ 
+@@ -1334,8 +1335,18 @@ static int delete_selected_game_files(vo
+         return 0;
+     }
+ 
+-    snprintf(jar_path, sizeof(jar_path), "%s", games[game_sel].path);
++    /* 始终删除原始 jar；先卸载并清掉 jad 目录里的 bind mount 挂载点 */
++    snprintf(jar_path, sizeof(jar_path), "%s",
++             games[game_sel].orig_path[0] ? games[game_sel].orig_path
++                                          : games[game_sel].path);
+     remove_favorite_path(jar_path);
++    if (games[game_sel].orig_path[0] != '\0') {
++        char link_path[PATH_MAX];
++        snprintf(link_path, sizeof(link_path), "%s/j2me%08x.jar", JAD_DIR,
++                 j2me_path_hash(games[game_sel].orig_path));
++        umount2(link_path, MNT_DETACH);
++        unlink(link_path);
++    }
+ 
+     if (unlink(jar_path) == 0) removed = 1;
+ 
+@@ -1427,15 +1438,21 @@ static int funkey_bind_index_from_sdl(in
+     case SDLK_r:
+     case SDLK_RIGHT:  return 3;
+     case SDLK_a:
+-    case SDLK_RETURN:
+     case SDLK_SPACE:  return 4;
+-    case SDLK_b:      return 5;
+-    case SDLK_x:      return 6;
+-    case SDLK_y:      return 7;
+-    case SDLK_m:      return 8;
+-    case SDLK_n:      return 9;
+-    case SDLK_s:      return 10;
+-    case SDLK_k:      return 11;
++    case SDLK_b:
++    case SDLK_LCTRL:  return 5;
++    case SDLK_x:
++    case SDLK_LSHIFT: return 6;
++    case SDLK_y:
++    case SDLK_LALT:   return 7;
++    case SDLK_m:
++    case SDLK_TAB:    return 8;
++    case SDLK_n:
++    case SDLK_BACKSPACE: return 9;
++    case SDLK_s:
++    case SDLK_RETURN: return 10;
++    case SDLK_k:
++    case SDLK_RCTRL:  return 11;
+     default:          return -1;
+     }
+ }
+@@ -2016,6 +2033,27 @@ static int draw_item(int x, int y, const
+ 
+ #define VISIBLE_ITEMS  17
+ 
++/* 原始路径的 FNV-1a 哈希：jad 目录里对应的 ASCII 文件名 */
++static unsigned int j2me_path_hash(const char *path) {
++    unsigned int h = 2166136261u;
++    const unsigned char *s = (const unsigned char *)path;
++    while (*s) { h = (h ^ *s++) * 16777619u; }
++    return h;
++}
++
++/* 根据 orig_path 的哈希，检查 JAD_DIR 下是否已有对应的 jad */
++static int mounted_jad_exists(int idx) {
++    char jad_path[PATH_MAX];
++
++    if (idx < 0 || idx >= game_count) return 0;
++    if (games[idx].is_dir) return 0;
++    if (games[idx].orig_path[0] == '\0') return 0;
++
++    snprintf(jad_path, sizeof(jad_path), "%s/j2me%08x.jad", JAD_DIR,
++             j2me_path_hash(games[idx].orig_path));
++    return access(jad_path, F_OK) == 0;
++}
++
+ /* ─────────────────────────────────────────────────────
+  *  browser screen
+  * ──────────────────────────────────────────────────── */
+@@ -2084,7 +2122,7 @@ static void draw_browser(void) {
+                 stringColor(screen, 6, y, name, 0x7df9ffff);
+             }
+             y += PM_FONT_LINE_H;
+-        } else if (games[i].title[0] != '\0') {
++        } else if (mounted_jad_exists(i)) {
+             if (i == game_sel) {
+                 boxColor(screen, 0, y - 1, SCR_W - 1, y + PM_FONT_LINE_H - 2, 0x003366ff);
+                 stringColor(screen, 6, y, name, 0x00ff88ff);
+@@ -2105,11 +2143,11 @@ static void draw_browser(void) {
+     y = SCR_H - 30;
+     stringColor(screen, 2, y, "SELECT:Fav", 0x607078ff);
+     stringColor(screen, 90, y, "</>:Page", 0x607078ff);
+-    stringColor(screen, 158, y, "Y:Debug", 0x607078ff);
++    stringColor(screen, 180, y, "Y:Debug", 0x607078ff);
+     y = SCR_H - 15;
+     stringColor(screen, 2, y, "A:Run", 0x607078ff);
+-    stringColor(screen, 64, y, "START:Keys", 0x607078ff);
+-    stringColor(screen, 158, y,
++    stringColor(screen, 56, y, "START:Keys", 0x607078ff);
++    stringColor(screen, 240, y,
+                 (browsing_favorites || current_rel_dir[0]) ? "B:Back" : "B:Refresh",
+                 0x607078ff);
+ 
+@@ -2268,7 +2306,7 @@ static void handle_key_resolution(SDL_Ke
+         if (source_picker_sel >= (int)SOURCE_PRESET_COUNT)
+             source_picker_sel = SOURCE_PRESET_COUNT - 1;
+         break;
+-    case SDLK_b:
++    case SDLK_LCTRL: case SDLK_b:
+         /* cancel – go back to browser */
+         launching_game_idx = -1;
+         state = STATE_BROWSER;
+@@ -2919,7 +2957,88 @@ static int launch_game_once(int idx) {
+     return restart;
+ }
+ 
++/* 用原始路径在 jad/ 下建立纯 ASCII 的 bind mount，让 VM 能打开中文路径的 jar */
++static void ensure_ascii_link(int idx) {
++    char ascii_name[32];
++    char ascii_jar[PATH_MAX];
++    struct stat st_src, st_dst;
++    int fd;
++
++    if (idx < 0 || idx >= game_count) return;
++    if (games[idx].is_dir) return;
++    if (games[idx].orig_path[0] == '\0') return;
++    if (games[idx].path == NULL) return;
++
++    if (strncmp(games[idx].path, JAD_DIR "/", strlen(JAD_DIR) + 1) == 0) {
++        return;   /* 已经指向挂载点 */
++    }
++
++    snprintf(ascii_name, sizeof(ascii_name), "j2me%08x",
++             j2me_path_hash(games[idx].orig_path));
++    snprintf(ascii_jar, sizeof(ascii_jar), "%s/%s.jar", JAD_DIR, ascii_name);
++
++    mkdir(PM_DIR, 0777);
++    mkdir(JAD_DIR, 0777);
++
++    /* 已经 bind mount 过（inode 相同）就直接用 */
++    if (stat(ascii_jar, &st_dst) == 0 &&
++        stat(games[idx].orig_path, &st_src) == 0 &&
++        st_dst.st_ino == st_src.st_ino &&
++        st_dst.st_dev == st_src.st_dev) {
++        /* 无需重建 */
++    } else {
++        if (access(ascii_jar, F_OK) != 0) {
++            fd = open(ascii_jar, O_WRONLY | O_CREAT | O_TRUNC, 0755);
++            if (fd < 0) {
++                FILE *dbg = fopen(PM_DIR "/link_debug.log", "a");
++                if (dbg) {
++                    fprintf(dbg, "open failed: %s errno=%d (%s)\n",
++                            ascii_jar, errno, strerror(errno));
++                    fclose(dbg);
++                }
++                return;
++            }
++            close(fd);
++        }
++
++        /* 之前挂过但源变了，先卸载再挂 */
++        umount2(ascii_jar, MNT_DETACH);
++
++        errno = 0;
++        if (mount(games[idx].orig_path, ascii_jar, NULL, MS_BIND, NULL) != 0) {
++            FILE *dbg = fopen(PM_DIR "/link_debug.log", "a");
++            if (dbg) {
++                fprintf(dbg, "mount failed: src='%s' dst='%s' errno=%d (%s)\n",
++                        games[idx].orig_path, ascii_jar, errno, strerror(errno));
++                fclose(dbg);
++            }
++            return;   /* 挂载失败就保留原路径 */
++        }
++    }
++
++    free(games[idx].path);
++    games[idx].path = strdup(ascii_jar);
++    snprintf(games[idx].config, sizeof(games[idx].config), "%s", ascii_name);
++}
++
++/* 退出游戏时调用：只卸载挂载点，不删挂载点文件，也不删 jad */
++static void unmount_game_mount(int idx) {
++    char jar_path[PATH_MAX];
++
++    if (idx < 0 || idx >= game_count) return;
++    if (games[idx].is_dir) return;
++    if (games[idx].orig_path[0] == '\0') return;
++
++    snprintf(jar_path, sizeof(jar_path), "%s/j2me%08x.jar", JAD_DIR,
++             j2me_path_hash(games[idx].orig_path));
++
++    if (umount2(jar_path, MNT_DETACH) != 0) {
++        /* 没挂载或已卸载，忽略 */
++    }
++}
++
+ static void launch_game(int idx) {
++    ensure_ascii_link(idx);
+     /* "Restart game" in the in-game menu: run it again with the settings
+      * (and debug switches) it saved */
+     while (launch_game_once(idx)) {
+@@ -3013,7 +3132,7 @@ static void handle_key_debug(SDL_Keyboar
+             debug_notice = 1;
+         }
+         break;
+-    case SDLK_b: case SDLK_y: case SDLK_ESCAPE: case SDLK_q:
++    case SDLK_LCTRL: case SDLK_b: case SDLK_y: case SDLK_ESCAPE: case SDLK_q:
+         save_debug();
+         state = STATE_BROWSER;
+         break;
+@@ -3062,7 +3181,7 @@ static void handle_key_crash(SDL_Keyboar
+         crash_signal = 0;
+         state = STATE_LOGVIEW;
+         break;
+-    case SDLK_b: case SDLK_ESCAPE: case SDLK_q:
++    case SDLK_LCTRL: case SDLK_b: case SDLK_ESCAPE: case SDLK_q:
+         crash_signal = 0;
+         state = STATE_BROWSER;
+         break;
+@@ -3110,7 +3229,7 @@ static void handle_key_logview(SDL_Keybo
+         logview_prev = !logview_prev;
+         logview_load();
+         return;
+-    case SDLK_b: case SDLK_a: case SDLK_ESCAPE: case SDLK_q:
++    case SDLK_LCTRL: case SDLK_b: case SDLK_a: case SDLK_ESCAPE: case SDLK_q:
+         state = logview_return ? logview_return : STATE_DEBUG;
+         logview_return = 0;
+         return;
+@@ -3137,7 +3256,7 @@ static void handle_key_browser(SDL_Keybo
+ 
+     if (game_count <= 0) {
+         switch (kev->keysym.sym) {
+-        case SDLK_b:
++        case SDLK_LCTRL: case SDLK_b:
+             if (!leave_folder()) scan_games();
+             break;
+         case SDLK_x:
+@@ -3177,12 +3296,13 @@ static void handle_key_browser(SDL_Keybo
+     case SDLK_m:                    /* R1: last entry */
+         if (game_count > 0) game_sel = game_count - 1;
+         break;
+-    case SDLK_RETURN: case SDLK_SPACE: case SDLK_a: /* A = open/run */
++    case SDLK_SPACE: case SDLK_a: /* A = open/run */
+         if (game_count > 0) {
+             if (games[game_sel].is_dir) {
+                 enter_selected_folder();
+                 break;
+             }
++            ensure_ascii_link(game_sel);
+             if (!games[game_sel].is_favorites_folder &&
+                 !config_file_exists(games[game_sel].config)) {
+                 /* first launch – show resolution picker */
+@@ -3197,12 +3317,13 @@ static void handle_key_browser(SDL_Keybo
+             }
+         }
+         break;
+-    case SDLK_s: /* START = open/keys */
++    case SDLK_RETURN: case SDLK_s: /* START = open/keys */
+         if (game_count > 0) {
+             if (games[game_sel].is_dir) {
+                 enter_selected_folder();
+                 break;
+             }
++            ensure_ascii_link(game_sel);
+             load_binds(games[game_sel].config, games[game_sel].path);
+             bind_sel = 0;
+             bind_scroll = 0;
+@@ -3212,9 +3333,11 @@ static void handle_key_browser(SDL_Keybo
+             state = STATE_KEYBINDS;
+         }
+         break;
+-    case SDLK_k: /* SELECT = add/remove favorite */
++    case SDLK_RCTRL: case SDLK_k: /* SELECT = add/remove favorite */
+         if (game_count > 0 && !games[game_sel].is_dir) {
+-            if (toggle_favorite(games[game_sel].path)) {
++            if (toggle_favorite(games[game_sel].orig_path[0]
++                                ? games[game_sel].orig_path
++                                : games[game_sel].path)) {
+                 if (browsing_favorites) {
+                     scan_games();
+                 } else {
+@@ -3223,7 +3346,7 @@ static void handle_key_browser(SDL_Keybo
+             }
+         }
+         break;
+-    case SDLK_b: /* B = back/refresh */
++    case SDLK_LCTRL: case SDLK_b: /* B = back/refresh */
+         if (!leave_folder()) {
+             list_cache_clear();
+             scan_games();
+@@ -3380,7 +3503,7 @@ static void handle_key_keybinds(SDL_Keyb
+         }
+         break;
+ 
+-    case SDLK_b: /* back / cancel capture */
++    case SDLK_LCTRL: case SDLK_b: /* back / cancel capture */
+         if (capture_mode) {
+             capture_mode = 0;
+         } else if (delete_confirm) {
+@@ -3406,6 +3529,15 @@ static void handle_key_keybinds(SDL_Keyb
+     }
+ }
+ 
++/* 退出 launcher 时卸载所有挂载点，避免 UMS 导出分区出错 */
++static void unmount_all_game_mounts(void) {
++    int i;
++    for (i = 0; i < game_count; i++) {
++        unmount_game_mount(i);
++    }
++    sync();
++}
++
+ /* ─────────────────────────────────────────────────────
+  *  main
+  * ──────────────────────────────────────────────────── */
+@@ -3427,6 +3559,7 @@ int main(int argc, char **argv) {
+         return 1;
+     }
+     atexit(SDL_Quit);
++    atexit(unmount_all_game_mounts);
+ 
+     screen = SDL_SetVideoMode(SCR_W, SCR_H, 16, SDL_SWSURFACE);
+     if (!screen) {
+diff -uprN a/runtime/midp/src/configuration/configuration_xml/sdl/constants.xml b/runtime/midp/src/configuration/configuration_xml/sdl/constants.xml
+--- a/runtime/midp/src/configuration/configuration_xml/sdl/constants.xml	2026-11-28 16:48:57.164989775 +0800
++++ b/runtime/midp/src/configuration/configuration_xml/sdl/constants.xml	2026-11-28 16:51:40.254988248 +0800
 @@ -47,7 +47,7 @@
              Comment="When false, Chameleon will not even attempt to load romized images for the UI."/>
    <constant Type="int"
@@ -37,12 +507,12 @@ diff -uprN a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/conf
              Comment="(Fixed) normal width"/>
    <constant Type="int"
              Name="NORMALHEIGHT"
-diff -uprN a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/events/mastermode_port/sdl/native/midp_msgQueue_md.c b/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/events/mastermode_port/sdl/native/midp_msgQueue_md.c
---- a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/events/mastermode_port/sdl/native/midp_msgQueue_md.c	2026-09-28 18:52:35.106264245 +0800
-+++ b/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/events/mastermode_port/sdl/native/midp_msgQueue_md.c	2026-09-28 18:52:35.106264245 +0800
-@@ -391,18 +391,7 @@ int KeyboardCheck(SDL_Event *event, Midp
- { int Key = KEYMAP_KEY_INVALID;
-   int Physical = event->key.keysym.sym;
+diff -uprN a/runtime/midp/src/events/mastermode_port/sdl/native/midp_msgQueue_md.c b/runtime/midp/src/events/mastermode_port/sdl/native/midp_msgQueue_md.c
+--- a/runtime/midp/src/events/mastermode_port/sdl/native/midp_msgQueue_md.c	2026-11-28 16:48:12.334990195 +0800
++++ b/runtime/midp/src/events/mastermode_port/sdl/native/midp_msgQueue_md.c	2026-11-28 16:56:02.294985795 +0800
+@@ -491,18 +491,7 @@ int KeyboardCheck(SDL_Event *event, Midp
+                                pNewSignal, pNewMidpEvent);
+   }
    switch(event->key.keysym.sym)
 -        { case SDLK_TAB:
 -          case SDLK_LCTRL:  Key = KEYMAP_KEY_SOFT1; break;
@@ -60,7 +530,7 @@ diff -uprN a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/even
            case SDLK_CLEAR:
            case SDLK_DELETE: Key = KEYMAP_KEY_CLEAR; break;
            case SDLK_0:      Key = KEYMAP_KEY_0; break;
-@@ -444,17 +433,29 @@ int KeyboardCheck(SDL_Event *event, Midp
+@@ -544,17 +533,29 @@ int KeyboardCheck(SDL_Event *event, Midp
             * dpad -> directional game actions, A -> Select, side keys ->
             * softkeys, dedicated center button -> 5, lower aux -> star/pound.
             */
@@ -90,10 +560,10 @@ diff -uprN a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/even
            case SDLK_y:      Key = GP2X_Default_keys[15]; break;
            default: Key = KEYMAP_KEY_INVALID;
          }
-diff -uprN a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/highlevelui/lfjport/sdl/native/lfjport_st_export.c b/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/highlevelui/lfjport/sdl/native/lfjport_st_export.c
---- a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/highlevelui/lfjport/sdl/native/lfjport_st_export.c	2026-09-28 18:52:35.106264245 +0800
-+++ b/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/highlevelui/lfjport/sdl/native/lfjport_st_export.c	2026-09-28 18:52:35.106264245 +0800
-@@ -521,14 +521,14 @@ static int overlay_physical_bind_index(S
+diff -uprN a/runtime/midp/src/highlevelui/lfjport/sdl/native/lfjport_st_export.c b/runtime/midp/src/highlevelui/lfjport/sdl/native/lfjport_st_export.c
+--- a/runtime/midp/src/highlevelui/lfjport/sdl/native/lfjport_st_export.c	2026-11-28 16:50:04.774989142 +0800
++++ b/runtime/midp/src/highlevelui/lfjport/sdl/native/lfjport_st_export.c	2026-11-28 16:58:00.464984688 +0800
+@@ -819,14 +819,14 @@ static int overlay_physical_bind_index(S
      case SDLK_d: case SDLK_DOWN: return 1;
      case SDLK_l: case SDLK_LEFT: return 2;
      case SDLK_r: case SDLK_RIGHT: return 3;
@@ -116,7 +586,7 @@ diff -uprN a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/high
      default: return -1;
      }
  }
-@@ -1218,7 +1218,7 @@ int PhoneMEOverlayHandleSDLEvent(SDL_Eve
+@@ -1814,7 +1814,7 @@ int PhoneMEOverlayHandleSDLEvent(SDL_Eve
          overlay_back();
          return 1;
      }
@@ -125,410 +595,51 @@ diff -uprN a/phoneme-funkey-clean/phoneME-GP2X-SDL/phoneme_feature/midp/src/high
          overlay_back();
          return 1;
      }
-diff -uprN a/phoneme-funkey-opk-wrapper/package-funkey-opk.sh b/phoneme-funkey-opk-wrapper/package-funkey-opk.sh
---- a/phoneme-funkey-opk-wrapper/package-funkey-opk.sh	2026-09-28 18:52:35.106264245 +0800
-+++ b/phoneme-funkey-opk-wrapper/package-funkey-opk.sh	2026-09-28 18:52:35.106264245 +0800
-@@ -159,12 +159,12 @@ inject_nokia_stubs() {
-     )
- }
+diff -uprN a/scripts/build-armv7.sh b/scripts/build-armv7.sh
+--- a/scripts/build-armv7.sh	2026-11-28 16:42:02.324993659 +0800
++++ b/scripts/build-armv7.sh	2026-11-28 16:37:55.244995972 +0800
+@@ -289,7 +289,7 @@ sync_opk_stage_runtime() {
  
--if [ -z "$FUNKEY_CC" ] && command -v arm-funkey-linux-musleabihf-gcc >/dev/null 2>&1; then
--    FUNKEY_CC=$(command -v arm-funkey-linux-musleabihf-gcc)
-+if [ -z "$FUNKEY_CC" ] && command -v arm-funkey-linux-gnueabihf-gcc >/dev/null 2>&1; then
-+    FUNKEY_CC=$(command -v arm-funkey-linux-gnueabihf-gcc)
- fi
+ export MEHOME BUILD_OUTPUT_DIR JDK_DIR
+ export AWK=${AWK:-awk}
+-export PATH=$JDK_DIR/bin:$PATH
++export PATH="$JDK_DIR/bin:$PATH"
+ export PCSL_OUTPUT_DIR=$BUILD_OUTPUT_DIR/pcsl
+ export JVMWorkSpace=$MEHOME/cldc
+ export JVMBuildSpace=$BUILD_OUTPUT_DIR/cldc
+diff -uprN a/scripts/build-funkey.sh b/scripts/build-funkey.sh
+--- a/scripts/build-funkey.sh	2026-11-28 15:56:35.225019191 +0800
++++ b/scripts/build-funkey.sh	2026-11-28 15:57:14.575018823 +0800
+@@ -75,7 +75,7 @@ echo "SDK target triplet: $ARM_TRIPLET"
+ SDK_TARGET_FLAGS=${CFLAGS:-}
+ SDK_TARGET_LDFLAGS=${LDFLAGS:-}
  
--if [ -z "$FUNKEY_CC" ] && [ -x "${FUNKEY_SDK_DIR:-/home/pq/FunKey-sdk-2.3.0}/bin/arm-funkey-linux-musleabihf-gcc" ]; then
--    FUNKEY_CC=${FUNKEY_SDK_DIR:-/home/pq/FunKey-sdk-2.3.0}/bin/arm-funkey-linux-musleabihf-gcc
-+if [ -z "$FUNKEY_CC" ] && [ -x "${FUNKEY_SDK_DIR:-FunKey-sdk-2.3.0}/bin/arm-funkey-linux-gnueabihf-gcc" ]; then
-+    FUNKEY_CC=${FUNKEY_SDK_DIR:-FunKey-sdk-2.3.0}/bin/arm-funkey-linux-gnueabihf-gcc
- fi
+-SDK_SDL_CONFIG="$FUNKEY_SDK_DIR/arm-funkey-linux-musleabihf/sysroot/usr/bin/sdl-config"
++SDK_SDL_CONFIG="$FUNKEY_SDK_DIR/arm-funkey-linux-gnueabihf/sysroot/usr/bin/sdl-config"
+ if [ -x "$SDK_SDL_CONFIG" ]; then
+     export SDL_CONFIG="$SDK_SDL_CONFIG"
+ elif command -v sdl-config >/dev/null 2>&1; then
+diff -uprN a/tools/cloud-setup.sh b/tools/cloud-setup.sh
+--- a/tools/cloud-setup.sh	2026-11-28 16:01:46.265016279 +0800
++++ b/tools/cloud-setup.sh	2026-11-28 16:02:39.935015777 +0800
+@@ -66,7 +66,7 @@ step "ccache wrappers"
+ W=$TC/ccache-bin
+ mkdir -p "$W"
+ for c in gcc g++ cc c++ i686-w64-mingw32-gcc i686-w64-mingw32-g++ \
+-         arm-funkey-linux-musleabihf-gcc arm-funkey-linux-musleabihf-g++; do
++         arm-funkey-linux-gnueabihf-gcc arm-funkey-linux-gnueabihf-g++; do
+     ln -sf "$(command -v ccache)" "$W/$c"
+ done
  
- if [ ! -x "$MIDP_BIN/runMidlet" ] && [ ! -s "$RUNMIDLET_FALLBACK" ]; then
-@@ -293,7 +293,7 @@ cp -R "$MEHOME/build_output_funkey_s/mid
- echo "Compiling SDL launcher (browser mode)"
- 
- FUNKEY_SDK_DIR=${FUNKEY_SDK_DIR:-$(dirname "$(dirname "$FUNKEY_CC")")}
--SYSROOT=$FUNKEY_SDK_DIR/arm-funkey-linux-musleabihf/sysroot
-+SYSROOT=$FUNKEY_SDK_DIR/arm-funkey-linux-gnueabihf/sysroot
- LAUNCH_SRC=$ROOT/packaging/funkey-s/pm-launch.c
- if [ -f "$LAUNCH_SRC" ]; then
-     "$FUNKEY_CC" -Os -s \
-diff -uprN a/phoneme-funkey-opk-wrapper/packaging/funkey-s/pm-launch.c b/phoneme-funkey-opk-wrapper/packaging/funkey-s/pm-launch.c
---- a/phoneme-funkey-opk-wrapper/packaging/funkey-s/pm-launch.c	2026-09-28 18:52:35.106264245 +0800
-+++ b/phoneme-funkey-opk-wrapper/packaging/funkey-s/pm-launch.c	2026-09-29 13:23:52.782119322 +0800
-@@ -17,9 +17,10 @@
- #include <unistd.h>
- 
- #include "pm-unicode-font.h"
-+#include <sys/mount.h>
- 
- /* ── screen ─────────────────────────────────────────── */
--#define SCR_W  240
-+#define SCR_W  320
- #define SCR_H  240
- 
- /* ── directories ────────────────────────────────────── */
-@@ -27,8 +28,9 @@
- #define BIND_DIR   "/mnt/FunKey/.pm/keybinds"
- #define BIN_DIR    "/mnt/FunKey/.pm/bin"
- #define RMS_DIR    "/mnt/FunKey/.pm/rms"
--#define FAVORITES_FILE PM_DIR "/favorites.txt"
--static char java_dir[PATH_MAX] = "/mnt/java";
-+#define JAD_DIR    "/mnt/FunKey/.pm/jad"
-+#define FAVORITES_FILE "/mnt/FunKey/.pm/favorites.txt"
-+static char java_dir[PATH_MAX] = "/mnt/JAVA";
- 
- /* ── MIDP key codes (from phoneME keymap_input.h) ───── */
- #define K_UP     (-1)
-@@ -311,6 +313,7 @@ static const FpsPreset fps_limits[] = {
- #define MAX_GAMES   512
- typedef struct {
-     char *path;
-+    char orig_path[PATH_MAX];      /* 原始 /mnt/JAVA/... 路径，永不变 */
-     char label[PATH_MAX];
-     char config[PATH_MAX];
-     char title[128];
-@@ -543,6 +546,7 @@ static void add_folder(const char *full_
-     games[game_count].is_dir = 1;
-     games[game_count].is_favorites_folder = 0;
-     games[game_count].is_favorite = 0;
-+    games[game_count].orig_path[0] = '\0';
-     game_count++;
- }
- 
-@@ -555,6 +559,7 @@ static void add_favorites_folder(void) {
-     games[game_count].is_dir = 1;
-     games[game_count].is_favorites_folder = 1;
-     games[game_count].is_favorite = 0;
-+    games[game_count].orig_path[0] = '\0';
-     game_count++;
- }
- 
-@@ -571,6 +576,7 @@ static void add_game(const char *full_pa
-         snprintf(rel_path, sizeof(rel_path), "%s", name);
-     }
-     games[game_count].path = strdup(full_path);
-+    snprintf(games[game_count].orig_path, sizeof(games[game_count].orig_path), "%s", full_path);
-     snprintf(games[game_count].label, sizeof(games[game_count].label), "%s", name);
-     snprintf(games[game_count].config, sizeof(games[game_count].config), "%s", rel_path);
-     sanitize_config_name(games[game_count].config);
-@@ -688,12 +694,6 @@ static void scan_games(void) {
- }
- 
- static const char *game_display_name(int idx) {
--    if (idx >= 0 && idx < game_count && games[idx].is_dir) {
--        return games[idx].label;
--    }
--    if (idx >= 0 && idx < game_count && games[idx].title[0] != '\0') {
--        return games[idx].title;
--    }
-     if (idx >= 0 && idx < game_count) {
-         return games[idx].label;
-     }
-@@ -895,8 +895,20 @@ static int delete_selected_game_files(vo
-         return 0;
-     }
- 
--    snprintf(jar_path, sizeof(jar_path), "%s", games[game_sel].path);
-+    snprintf(jar_path, sizeof(jar_path), "%s", games[game_sel].orig_path);
-     remove_favorite_path(jar_path);
-+    /* 删除 jad/ 里的 bind mount */
-+    {
-+        unsigned int h = 2166136261u;
-+        const unsigned char *s = (const unsigned char *)games[game_sel].orig_path;
-+        char link_path[PATH_MAX];
-+        while (*s) { h = (h ^ *s++) * 16777619u; }
-+        snprintf(link_path, sizeof(link_path), "%s/j2me%08x.jar", JAD_DIR, h);
-+    
-+        /* 先卸载，再删挂载点文件 */
-+        umount2(link_path, MNT_DETACH);
-+        unlink(link_path);
-+    }
- 
-     if (unlink(jar_path) == 0) removed = 1;
- 
-@@ -1019,15 +1031,21 @@ static int funkey_bind_index_from_sdl(in
-     case SDLK_r:
-     case SDLK_RIGHT:  return 3;
-     case SDLK_a:
--    case SDLK_RETURN:
-     case SDLK_SPACE:  return 4;
--    case SDLK_b:      return 5;
--    case SDLK_x:      return 6;
--    case SDLK_y:      return 7;
--    case SDLK_m:      return 8;
--    case SDLK_n:      return 9;
--    case SDLK_s:      return 10;
--    case SDLK_k:      return 11;
-+    case SDLK_b:
-+    case SDLK_LCTRL:  return 5;
-+    case SDLK_x:
-+    case SDLK_LSHIFT: return 6;
-+    case SDLK_y:
-+    case SDLK_LALT:   return 7;
-+    case SDLK_m:
-+    case SDLK_TAB:    return 8;
-+    case SDLK_n:
-+    case SDLK_BACKSPACE: return 9;
-+    case SDLK_s:
-+    case SDLK_RETURN: return 10;
-+    case SDLK_k:
-+    case SDLK_RCTRL:  return 11;
-     default:          return -1;
-     }
- }
-@@ -1429,6 +1447,24 @@ static int draw_item(int x, int y, const
- 
- #define VISIBLE_ITEMS  17
- 
-+/* 根据 orig_path 的哈希，检查 /mnt/FunKey/.pm/jad/ 下是否已有对应的 jad */
-+static int mounted_jad_exists(int idx) {
-+    char jad_path[PATH_MAX];
-+    unsigned int h;
-+    const unsigned char *s;
-+
-+    if (idx < 0 || idx >= game_count) return 0;
-+    if (games[idx].is_dir) return 0;
-+    if (games[idx].orig_path[0] == '\0') return 0;
-+
-+    h = 2166136261u;
-+    s = (const unsigned char *)games[idx].orig_path;
-+    while (*s) { h = (h ^ *s++) * 16777619u; }
-+
-+    snprintf(jad_path, sizeof(jad_path), "%s/j2me%08x.jad", JAD_DIR, h);
-+    return access(jad_path, F_OK) == 0;
-+}
-+
- /* ─────────────────────────────────────────────────────
-  *  browser screen
-  * ──────────────────────────────────────────────────── */
-@@ -1487,7 +1523,7 @@ static void draw_browser(void) {
-                 stringColor(screen, 6, y, name, 0x7df9ffff);
-             }
-             y += PM_FONT_LINE_H;
--        } else if (games[i].title[0] != '\0') {
-+        } else if (mounted_jad_exists(i)) {
-             if (i == game_sel) {
-                 boxColor(screen, 0, y - 1, SCR_W - 1, y + PM_FONT_LINE_H - 2, 0x003366ff);
-                 stringColor(screen, 6, y, name, 0x00ff88ff);
-@@ -1505,12 +1541,11 @@ static void draw_browser(void) {
-     }
- 
-     /* help bar */
--    y = SCR_H - 30;
--    stringColor(screen, 2, y, "SELECT:Favorite", 0x607078ff);
-     y = SCR_H - 15;
-     stringColor(screen, 2, y, "A:Run", 0x607078ff);
--    stringColor(screen, 64, y, "START:Keys", 0x607078ff);
--    stringColor(screen, 158, y,
-+    stringColor(screen, 56, y, "START:Keys", 0x607078ff);
-+    stringColor(screen, 150, y, "SELECT:*o*", 0x607078ff);
-+    stringColor(screen, 240, y,
-                 (browsing_favorites || current_rel_dir[0]) ? "B:Back" : "B:Refresh",
-                 0x607078ff);
- 
-@@ -1669,7 +1704,7 @@ static void handle_key_resolution(SDL_Ke
-         if (source_picker_sel >= (int)SOURCE_PRESET_COUNT)
-             source_picker_sel = SOURCE_PRESET_COUNT - 1;
-         break;
--    case SDLK_b:
-+    case SDLK_LCTRL: case SDLK_b:
-         /* cancel – go back to browser */
-         launching_game_idx = -1;
-         state = STATE_BROWSER;
-@@ -1791,10 +1826,102 @@ static void copy_dir(const char *src_bas
-     closedir(d);
- }
- 
-+static void ensure_ascii_link(int idx) {
-+    char ascii_name[32];
-+    char ascii_jar[PATH_MAX];
-+    unsigned int h;
-+    const unsigned char *s;
-+    struct stat st_src, st_dst;
-+    int fd;
-+
-+    if (idx < 0 || idx >= game_count) return;
-+    if (games[idx].is_dir) return;
-+    if (games[idx].orig_path[0] == '\0') return;
-+
-+    if (strncmp(games[idx].path, JAD_DIR "/", strlen(JAD_DIR) + 1) == 0) {
-+        return;
-+    }
-+
-+    h = 2166136261u;
-+    s = (const unsigned char *)games[idx].orig_path;
-+    while (*s) { h = (h ^ *s++) * 16777619u; }
-+    snprintf(ascii_name, sizeof(ascii_name), "j2me%08x", h);
-+    snprintf(ascii_jar, sizeof(ascii_jar), "%s/%s.jar", JAD_DIR, ascii_name);
-+
-+    mkdir(PM_DIR, 0777);
-+    mkdir(JAD_DIR, 0777);
-+
-+    /* 如果已经 bind mount 过（inode 和源文件一样），直接用 */
-+    if (stat(ascii_jar, &st_dst) == 0 &&
-+        stat(games[idx].orig_path, &st_src) == 0 &&
-+        st_dst.st_ino == st_src.st_ino &&
-+        st_dst.st_dev == st_src.st_dev) {
-+        /* 已挂载，无需重建 */
-+    } else {
-+        /* 挂载点文件不存在就创建 */
-+        if (access(ascii_jar, F_OK) != 0) {
-+            fd = open(ascii_jar, O_WRONLY | O_CREAT | O_TRUNC, 0755);
-+            if (fd < 0) {
-+                FILE *dbg = fopen(PM_DIR "/link_debug.log", "a");
-+                if (dbg) {
-+                    fprintf(dbg, "open failed: %s errno=%d (%s)\n",
-+                            ascii_jar, errno, strerror(errno));
-+                    fclose(dbg);
-+                }
-+                return;
-+            }
-+            close(fd);
-+        }
-+
-+        /* 如果之前 mount 过但源变了，先卸载再挂 */
-+        umount2(ascii_jar, MNT_DETACH);
-+
-+        /* 尝试 bind mount */
-+        errno = 0;
-+        if (mount(games[idx].orig_path, ascii_jar, NULL, MS_BIND, NULL) != 0) {
-+            FILE *dbg = fopen(PM_DIR "/link_debug.log", "a");
-+            if (dbg) {
-+                fprintf(dbg, "mount failed: src='%s' dst='%s' errno=%d (%s)\n",
-+                        games[idx].orig_path, ascii_jar,
-+                        errno, strerror(errno));
-+                fclose(dbg);
-+            }
-+            return;   /* 失败就放弃 */
-+        }
-+    }
-+
-+    free(games[idx].path);
-+    games[idx].path = strdup(ascii_jar);
-+    snprintf(games[idx].config, sizeof(games[idx].config), "%s", ascii_name);
-+}
-+
-+/* 退出游戏时调用：卸载挂载点，但不删挂载点文件，也不删 jad */
-+static void unmount_game_mount(int idx) {
-+    char jar_path[PATH_MAX];
-+    unsigned int h;
-+    const unsigned char *s;
-+
-+    if (idx < 0 || idx >= game_count) return;
-+    if (games[idx].is_dir) return;
-+    if (games[idx].orig_path[0] == '\0') return;
-+
-+    h = 2166136261u;
-+    s = (const unsigned char *)games[idx].orig_path;
-+    while (*s) { h = (h ^ *s++) * 16777619u; }
-+
-+    snprintf(jar_path, sizeof(jar_path), "%s/j2me%08x.jar", JAD_DIR, h);
-+
-+    /* 只卸载，不 unlink —— 挂载点文件保留 */
-+    if (umount2(jar_path, MNT_DETACH) != 0) {
-+        /* 没挂载或已卸载，忽略 */
-+    }
-+}
-+
- /* ─────────────────────────────────────────────────────
-  *  launch
-  * ──────────────────────────────────────────────────── */
- static void launch_game(int idx) {
-+    ensure_ascii_link(idx);
-     const char *jar_path = games[idx].path;
- 
-     draw_launching();
-@@ -2037,6 +2164,7 @@ static void handle_key_browser(SDL_Keybo
- 
-     if (game_count <= 0) {
-         switch (kev->keysym.sym) {
-+        case SDLK_LCTRL:
-         case SDLK_b:
-             if (!leave_folder()) scan_games();
-             break;
-@@ -2067,12 +2195,13 @@ static void handle_key_browser(SDL_Keybo
-         game_sel += 5;
-         if (game_sel >= game_count) game_sel = game_count - 1;
-         break;
--    case SDLK_RETURN: case SDLK_SPACE: case SDLK_a: /* A = open/run */
-+    case SDLK_SPACE: case SDLK_a: /* A = open/run */
-         if (game_count > 0) {
-             if (games[game_sel].is_dir) {
-                 enter_selected_folder();
-                 break;
-             }
-+            ensure_ascii_link(game_sel);   /* ← 只加这一行 */
-             if (!games[game_sel].is_favorites_folder &&
-                 !config_file_exists(games[game_sel].config)) {
-                 /* first launch – show resolution picker */
-@@ -2087,12 +2216,13 @@ static void handle_key_browser(SDL_Keybo
-             }
-         }
-         break;
--    case SDLK_s: /* START = open/keys */
-+    case SDLK_RETURN: case SDLK_s: /* START = open/keys */
-         if (game_count > 0) {
-             if (games[game_sel].is_dir) {
-                 enter_selected_folder();
-                 break;
-             }
-+            ensure_ascii_link(game_sel);   /* ← 只加这一行 */
-             load_binds(games[game_sel].config, games[game_sel].path);
-             bind_sel = 0;
-             bind_scroll = 0;
-@@ -2102,9 +2232,9 @@ static void handle_key_browser(SDL_Keybo
-             state = STATE_KEYBINDS;
-         }
-         break;
--    case SDLK_k: /* SELECT = add/remove favorite */
-+    case SDLK_RCTRL: case SDLK_k: /* SELECT = add/remove favorite */
-         if (game_count > 0 && !games[game_sel].is_dir) {
--            if (toggle_favorite(games[game_sel].path)) {
-+            if (toggle_favorite(games[game_sel].orig_path)) {
-                 if (browsing_favorites) {
-                     scan_games();
-                 } else {
-@@ -2113,7 +2243,7 @@ static void handle_key_browser(SDL_Keybo
-             }
-         }
-         break;
--    case SDLK_b: /* B = back/refresh */
-+    case SDLK_LCTRL: case SDLK_b: /* B = back/refresh */
-         if (!leave_folder()) {
-             scan_games();
-         }
-@@ -2269,7 +2399,7 @@ static void handle_key_keybinds(SDL_Keyb
-         }
-         break;
- 
--    case SDLK_b: /* back / cancel capture */
-+    case SDLK_LCTRL: case SDLK_b: /* back / cancel capture */
-         if (capture_mode) {
-             capture_mode = 0;
-         } else if (delete_confirm) {
-@@ -2295,6 +2425,15 @@ static void handle_key_keybinds(SDL_Keyb
-     }
- }
- 
-+/* 退出 launcher 时调用：卸载所有挂载点，避免 UMS 导出分区出错 */
-+static void unmount_all_game_mounts(void) {
-+    int i;
-+    for (i = 0; i < game_count; i++) {
-+        unmount_game_mount(i);
-+    }
-+    sync();
-+}
-+
- /* ─────────────────────────────────────────────────────
-  *  main
-  * ──────────────────────────────────────────────────── */
-@@ -2316,6 +2455,7 @@ int main(int argc, char **argv) {
-         return 1;
-     }
-     atexit(SDL_Quit);
-+    atexit(unmount_all_game_mounts);
- 
-     screen = SDL_SetVideoMode(SCR_W, SCR_H, 16, SDL_SWSURFACE);
-     if (!screen) {
+diff -uprN a/tools/m3g-bench/run.sh b/tools/m3g-bench/run.sh
+--- a/tools/m3g-bench/run.sh	2026-11-28 16:01:46.265016279 +0800
++++ b/tools/m3g-bench/run.sh	2026-11-28 16:03:10.995015486 +0800
+@@ -23,7 +23,7 @@ cp "$N/funkey/ngl.h" "$W/old/"
+ build() {  # build <old|new> <out>
+     OV=""; [ "$1" = old ] && OV="-I$W/old"
+     if [ -n "$ARM" ]; then
+-        python3 -m ziglang cc -target arm-linux-musleabihf -mcpu=cortex_a7 -mfpu=neon-vfpv4 \
++        python3 -m ziglang cc -target arm-linux-gnueabihf -mcpu=cortex_a7 -mfpu=neon-vfpv4 \
+             -mfloat-abi=hard -marm -O2 -static -DNO_ZLIB \
+             -DM3G_TARGET_GENERIC -DM3G_USE_NGL_API -fno-strict-aliasing -w $OV \
+             -I"$N/funkey" -I"$N/upstream/m3g/inc" -I"$N/upstream/m3g/src" \
