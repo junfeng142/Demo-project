@@ -1,7 +1,7 @@
-diff -uprN "a/Chinese (CN)" "b/Chinese (CN)"
---- "a/Chinese (CN)"	1970-01-01 08:00:00.000000000 +0800
-+++ "b/Chinese (CN)"	2026-03-18 21:08:38.090825011 +0800
-@@ -0,0 +1,116 @@
+diff -uprN a/Chinese (CN) b/Chinese (CN)
+--- a/Chinese (CN)	1970-01-01 08:00:00
++++ b/Chinese (CN)	2026-11-30 12:40:44
+@@ -0,0 +1,126 @@
 +Launch an application=启动应用程序
 +Configure GMenu2X's options=配置GMenu2X的选项
 +Skin=界面主题
@@ -27,6 +27,16 @@ diff -uprN "a/Chinese (CN)" "b/Chinese (CN)"
 +Trim extensions in the file explorer.=文件管理器拓展名设置
 +Screen Timeout=屏幕超时
 +Set screen's backlight timeout in seconds=设置屏幕背光超时时间（秒）
++Clock: Year=系统时间：年
++Set system year=设置系统年份
++Clock: Month=系统时间：月
++Set system month=设置系统月份
++Clock: Day=系统时间：日
++Set system day=设置系统日期
++Clock: Hour=系统时间：时
++Set system hour=设置系统小时
++Clock: Minute=系统时间：分
++Set system minute=设置系统分钟
 +Button repeat rate=按钮重复率
 +Set button repetitions per second=设置按钮每秒重复次数
 +Set the skin used by GMenu2X=为系统选择一个界面主题
@@ -119,18 +129,18 @@ diff -uprN "a/Chinese (CN)" "b/Chinese (CN)"
 +SELECT: Show contextual menu=SELECT: 显示上下文菜单
 +START: Show options menu=START: 显示选项菜单
 diff -uprN a/build.sh b/build.sh
---- a/build.sh	1970-01-01 08:00:00.000000000 +0800
-+++ b/build.sh	2026-04-10 08:51:47.501811143 +0800
+--- a/build.sh	1970-01-01 08:00:00
++++ b/build.sh	2026-11-30 11:53:49
 @@ -0,0 +1,6 @@
 +#!/bin/bash
 +
 +CMAKE=1
-+CMAKE_ARGS="-DSCREEN_WIDTH=240 -DSCREEN_HEIGHT=240 -DSCREEN_DEPTH=16 -DCMAKE_TOOLCHAIN_FILE=/opt/FunKey-sdk-2.3.0/share/buildroot/toolchainfile.cmake ${CMAKE_ARGS}"
++CMAKE_ARGS="-DSCREEN_WIDTH=320 -DSCREEN_HEIGHT=240 -DSCREEN_DEPTH=16 -DCMAKE_TOOLCHAIN_FILE=/opt/FunKey-sdk-2.3.0/share/buildroot/toolchainfile.cmake ${CMAKE_ARGS}"
 +cmake $CMAKE_ARGS .
 +make
 diff -uprN a/buildopts.h.cmakein b/buildopts.h.cmakein
---- a/buildopts.h.cmakein	2026-03-18 21:07:44.380824521 +0800
-+++ b/buildopts.h.cmakein	2026-03-21 20:36:57.912707677 +0800
+--- a/buildopts.h.cmakein	2026-11-30 11:36:23
++++ b/buildopts.h.cmakein	2026-11-30 11:53:49
 @@ -1,7 +1,7 @@
  #ifndef GMENU2X_BUILDOPTS_H
  #define GMENU2X_BUILDOPTS_H
@@ -141,9 +151,9 @@ diff -uprN a/buildopts.h.cmakein b/buildopts.h.cmakein
  
  #endif /* GMENU2X_BUILDOPTS_H */
 diff -uprN a/src/contextmenu.cpp b/src/contextmenu.cpp
---- a/src/contextmenu.cpp	2026-03-18 21:06:46.320823991 +0800
-+++ b/src/contextmenu.cpp	2026-03-22 20:45:56.594926463 +0800
-@@ -82,7 +82,7 @@ ContextMenu::ContextMenu(GMenu2X &gmenu2
+--- a/src/contextmenu.cpp	2026-11-30 11:36:23
++++ b/src/contextmenu.cpp	2026-11-30 11:53:49
+@@ -82,7 +82,7 @@ ContextMenu::ContextMenu(GMenu2X &gmenu2x, Menu &menu)
  	for (auto option : options) {
  		w = std::max(w, font.getTextWidth(option->text));
  	}
@@ -153,8 +163,8 @@ diff -uprN a/src/contextmenu.cpp b/src/contextmenu.cpp
  	box = {
  		static_cast<Sint16>((gmenu2x.width() - w) / 2),
 diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
---- a/src/funkeymenu.cpp	2026-03-18 21:06:46.320823991 +0800
-+++ b/src/funkeymenu.cpp	2026-04-10 09:24:37.571800455 +0800
+--- a/src/funkeymenu.cpp	2026-11-30 11:36:23
++++ b/src/funkeymenu.cpp	2026-11-30 11:53:49
 @@ -1,4 +1,5 @@
  #include "funkeymenu.h"
 +#include "gmenu2x.h"
@@ -174,7 +184,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  #define ARROWS_PADDING              8
  
 -#define MENU_ZONE_WIDTH             SCREEN_HORIZONTAL_SIZE
-+#define MENU_ZONE_WIDTH             240
++#define MENU_ZONE_WIDTH             320
  #define MENU_ZONE_HEIGHT            SCREEN_VERTICAL_SIZE
  #define MENU_BG_SQURE_WIDTH         180
  #define MENU_BG_SQUREE_HEIGHT       140
@@ -191,13 +201,13 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
 -#define MENU_PNG_BG_PATH            "/usr/games/menu_resources/zone_bg.png"
 -#define MENU_PNG_ARROW_TOP_PATH     "/usr/games/menu_resources/arrow_top.png"
 -#define MENU_PNG_ARROW_BOTTOM_PATH  "/usr/games/menu_resources/arrow_bottom.png"
-+#define MENU_PNG_BG_PATH            "/usr/share/gmenu2x/skins/240x240/Default/imgs/zone_bg.png"
-+#define MENU_PNG_ARROW_TOP_PATH     "/usr/share/gmenu2x/skins/240x240/Default/imgs/arrow_top.png"
-+#define MENU_PNG_ARROW_BOTTOM_PATH  "/usr/share/gmenu2x/skins/240x240/Default/imgs/arrow_bottom.png"
++#define MENU_PNG_BG_PATH            "/usr/share/gmenu2x/skins/320x240/Default/imgs/zone_bg.png"
++#define MENU_PNG_ARROW_TOP_PATH     "/usr/share/gmenu2x/skins/320x240/Default/imgs/arrow_top.png"
++#define MENU_PNG_ARROW_BOTTOM_PATH  "/usr/share/gmenu2x/skins/320x240/Default/imgs/arrow_bottom.png"
  
  #define GRAY_MAIN_R                 85
  #define GRAY_MAIN_G                 85
-@@ -279,13 +280,17 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -279,13 +280,17 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	SDL_Surface *text_surface = NULL;
  	SDL_Surface *surface = menu_zone_surfaces[nb_menu_zones-1];
  	SDL_Rect text_pos;
@@ -216,7 +226,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
-@@ -298,7 +303,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -298,7 +303,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	case MENU_TYPE_BRIGHTNESS:
  		MENU_DEBUG_PRINTF("Init MENU_TYPE_BRIGHTNESS\n");
  		/// ------ Text ------
@@ -225,7 +235,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
-@@ -311,7 +316,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -311,7 +316,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	case MENU_TYPE_SAVE:
  		MENU_DEBUG_PRINTF("Init MENU_TYPE_SAVE\n");
  		/// ------ Text ------
@@ -234,7 +244,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
-@@ -319,7 +324,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -319,7 +324,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	case MENU_TYPE_LOAD:
  		MENU_DEBUG_PRINTF("Init MENU_TYPE_LOAD\n");
  		/// ------ Text ------
@@ -243,7 +253,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
-@@ -327,7 +332,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -327,7 +332,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	case MENU_TYPE_ASPECT_RATIO:
  		MENU_DEBUG_PRINTF("Init MENU_TYPE_ASPECT_RATIO\n");
  		/// ------ Text ------
@@ -252,7 +262,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
-@@ -335,7 +340,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -335,7 +340,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	case MENU_TYPE_EXIT:
  		MENU_DEBUG_PRINTF("Init MENU_TYPE_EXIT\n");
  		/// ------ Text ------
@@ -261,7 +271,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
-@@ -343,7 +348,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -343,7 +348,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	case MENU_TYPE_USB:
  		MENU_DEBUG_PRINTF("Init MENU_TYPE_USB\n");
  		/// ------ Text ------
@@ -270,7 +280,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);*/
-@@ -351,12 +356,12 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -351,12 +356,12 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	case MENU_TYPE_LAUNCHER:
  		MENU_DEBUG_PRINTF("Init MENU_TYPE_LAUNCHER\n");
  		/// ------ Text ------
@@ -285,7 +295,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
-@@ -364,7 +369,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU
+@@ -364,7 +369,7 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_typ
  	case MENU_TYPE_POWERDOWN:
  		MENU_DEBUG_PRINTF("Init MENU_TYPE_POWERDOWN\n");
  		/// ------ Text ------
@@ -294,7 +304,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
  		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
-@@ -484,8 +489,15 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -484,8 +489,15 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  
  	/// --------- Setup Blit Window ----------
  	SDL_Rect menu_blit_window;
@@ -312,7 +322,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  
  	/// --------- Blit prev menu Zone going away ----------
  	menu_blit_window.y = scroll;
-@@ -496,6 +508,7 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -496,6 +508,7 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  
  	/// --------- Blit new menu Zone going in (only during animations) ----------
  	if(scroll>0){
@@ -320,7 +330,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		menu_blit_window.y = SCREEN_VERTICAL_SIZE-scroll;
  		menu_blit_window.h = SCREEN_VERTICAL_SIZE;
  		if(SDL_BlitSurface(menu_zone_surfaces[menuItem], NULL, draw_screen, &menu_blit_window)){
-@@ -522,31 +535,31 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -522,31 +535,31 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  
  		switch(idx_menus[menuItem]){
  		case MENU_TYPE_VOLUME:
@@ -359,7 +369,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  				}
  				else{
  					/// ---- Write current Save state ----
-@@ -560,19 +573,19 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -560,19 +573,19 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  		case MENU_TYPE_LOAD:
  			/// ---- Write slot -----
  			sprintf(text_tmp, "FROM SLOT   < %d >", savestate_slot+1);
@@ -384,7 +394,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  				}
  				else{
  					/// ---- Write current Load state ----
-@@ -585,7 +598,7 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -585,7 +598,7 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  
  		case MENU_TYPE_ASPECT_RATIO:
  			sprintf(text_tmp, "<   %s   >", aspect_ratio_name[aspect_ratio]);
@@ -393,7 +403,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  			text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  			text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + padding_y_from_center_menu_zone;
  			SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
-@@ -593,22 +606,22 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -593,22 +606,22 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  
  		case MENU_TYPE_USB:
  			/// ---- Write slot -----
@@ -422,7 +432,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  				text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  				text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
  				SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
-@@ -620,15 +633,15 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -620,15 +633,15 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  
  		case MENU_TYPE_LAUNCHER:
  			if(menu_action){
@@ -442,7 +452,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  				text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  				text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
  				SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
-@@ -638,16 +651,16 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -638,16 +651,16 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  		case MENU_TYPE_EXIT:
  		case MENU_TYPE_POWERDOWN:
  			if(menu_action){
@@ -463,7 +473,7 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  					text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
  					text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
  					SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
-@@ -684,8 +697,8 @@ void FunkeyMenu::menu_screen_refresh(int
+@@ -684,8 +697,8 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int
  	if(SDL_BlitSurface(draw_screen, NULL, hw_screen, NULL)){
  		MENU_ERROR_PRINTF("ERROR Could not bit draw_screen to hw_screen: %s\n", SDL_GetError());
  	}
@@ -509,9 +519,17 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  						if(idx_menus[menuItem] == MENU_TYPE_SAVE){
  							if(menu_confirmation){
 diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
---- a/src/gmenu2x.cpp	2026-03-18 21:06:46.320823991 +0800
-+++ b/src/gmenu2x.cpp	2026-03-19 10:09:27.839235238 +0800
-@@ -76,7 +76,7 @@
+--- a/src/gmenu2x.cpp	2026-11-30 11:36:23
++++ b/src/gmenu2x.cpp	2026-11-30 12:40:48
+@@ -58,6 +58,7 @@
+ #include <fstream>
+ #include <algorithm>
+ #include <system_error>
++#include <ctime>
+ 
+ #include <stdlib.h>
+ #include <unistd.h>
+@@ -76,7 +77,7 @@
  #define DEFAULT_FONT_SIZE 12
  
  #ifndef DEFAULT_FALLBACK_FONTS
@@ -520,7 +538,16 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  #endif
  
  using namespace std;
-@@ -326,6 +326,9 @@ GMenu2X::GMenu2X() : input(*this), sc(th
+@@ -241,7 +242,7 @@ GMenu2X::GMenu2X() : input(*this), sc(this)
+ 	usbnet = samba = inet = web = false;
+ 	useSelectionPng = false;
+ 
+-	//powerSaver = PowerSaver::getInstance();
++	powerSaver = PowerSaver::getInstance();
+ 
+ 	/* Do not clear the screen on exit.
+ 	 * This may require an SDL patch available at
+@@ -326,8 +327,11 @@ GMenu2X::GMenu2X() : input(*this), sc(this)
  
      // Init FunkeyMenu
      FunkeyMenu::init( *this );
@@ -528,9 +555,12 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
 +	// Turn audio amp off to avoid buzzing sound
 +	system(SHELL_CMD_AUDIO_AMP_OFF);
  
- 	//powerSaver->setScreenTimeout(confInt["backlightTimeout"]);
+-	//powerSaver->setScreenTimeout(confInt["backlightTimeout"]);
++	powerSaver->setScreenTimeout(confInt["backlightTimeout"]);
  }
-@@ -424,7 +427,7 @@ void GMenu2X::initMenu() {
+ 
+ GMenu2X::~GMenu2X() {
+@@ -424,7 +428,7 @@ void GMenu2X::initMenu() {
  
  	// Add action links in the applications section.
  	auto appIdx = menu->sectionNamed("applications");
@@ -539,15 +569,33 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  			bind(&GMenu2X::explorer, this),
  			tr["Launch an application"],
  			"skin:icons/explorer.png");
-@@ -523,6 +526,7 @@ void GMenu2X::readConfig(string conffile
+@@ -523,7 +527,8 @@ void GMenu2X::readConfig(string conffile) {
  		confStr["skin"] = "Default";
  
  	evalIntConf( confInt, "outputLogs", 0, 0,1 );
+-	evalIntConf( confInt, "backlightTimeout", 15, 0,120 );
 +	evalIntConf( confInt, "trimExt", 0, 0,1);
- 	evalIntConf( confInt, "backlightTimeout", 15, 0,120 );
++	evalIntConf( confInt, "backlightTimeout", 60, 5,120 );
  	evalIntConf( confInt, "buttonRepeatRate", 10, 0, 20 );
  	evalIntConf( confInt, "videoBpp", 32, 16, 32 );
-@@ -750,36 +754,40 @@ void GMenu2X::showSettings() {
+ 
+@@ -745,41 +750,86 @@ void GMenu2X::showSettings() {
+ 	encodings.push_back("NTSC");
+ 	encodings.push_back("PAL");
+ 
++	/* Read the current system clock so the time settings start from it. */
++	time_t now = time(NULL);
++	struct tm *lt = localtime(&now);
++	int setYear = lt->tm_year + 1900;
++	int setMon = lt->tm_mon + 1;
++	int setDay = lt->tm_mday;
++	int setHour = lt->tm_hour;
++	int setMin = lt->tm_min;
++	int origYear = setYear, origMon = setMon, origDay = setDay;
++	int origHour = setHour, origMin = setMin;
++
+ 	SettingsDialog sd(*this, input, tr["Settings"]);
+ 	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingMultiString(
  			*this, tr["Language"],
  			tr["Set the language used by GMenu2X"],
  			&lang, &translations)));
@@ -561,21 +609,38 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  			*this, tr["Output logs"],
  			tr["Logs the output of the links. Use the Log Viewer to read them."],
  			&confInt["outputLogs"])));
--	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
 +	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingBool(
 +			*this, tr["Trim extensions"],
 +			tr["Trim extensions in the file explorer."],
 +			&confInt["trimExt"])));
-+	/*sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
+ 	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
  			*this, tr["Screen Timeout"],
  			tr["Set screen's backlight timeout in seconds"],
 -			&confInt["backlightTimeout"], 0, 120)));
-+			&confInt["backlightTimeout"], 0, 120)));*/
++			&confInt["backlightTimeout"], 5, 120, 5)));
  	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
  			*this, tr["Button repeat rate"],
  			tr["Set button repetitions per second"],
  			&confInt["buttonRepeatRate"], 0, 20)));
 -	if (brightnessmanager->available()) {
++
++	/* System clock (date and time). */
++	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
++			*this, tr["Clock: Year"], tr["Set system year"],
++			&setYear, 2020, 2099)));
++	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
++			*this, tr["Clock: Month"], tr["Set system month"],
++			&setMon, 1, 12)));
++	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
++			*this, tr["Clock: Day"], tr["Set system day"],
++			&setDay, 1, 31)));
++	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
++			*this, tr["Clock: Hour"], tr["Set system hour"],
++			&setHour, 0, 23)));
++	sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
++			*this, tr["Clock: Minute"], tr["Set system minute"],
++			&setMin, 0, 59)));
++
 +	/*if (brightnessmanager->available()) {
  		sd.addSetting(unique_ptr<MenuSetting>(new MenuSettingInt(
  				*this, tr["Brightness level"],
@@ -586,8 +651,21 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
 +	}*/
  
  	if (sd.exec()) {
- 		//powerSaver->setScreenTimeout(confInt["backlightTimeout"]);
+-		//powerSaver->setScreenTimeout(confInt["backlightTimeout"]);
++		powerSaver->setScreenTimeout(confInt["backlightTimeout"]);
  
++		/* Apply the system clock only if a date/time field was changed. */
++		if (setYear != origYear || setMon != origMon || setDay != origDay ||
++				setHour != origHour || setMin != origMin) {
++			char datestr[64];
++			char datecmd[128];
++			snprintf(datestr, sizeof(datestr), "%04d-%02d-%02d %02d:%02d:00",
++					setYear, setMon, setDay, setHour, setMin);
++			snprintf(datecmd, sizeof(datecmd), "date -s '%s'", datestr);
++			system(datecmd);
++			system("hwclock -w");
++		}
++
  		input.repeatRateChanged();
 -		if (brightnessmanager->available())
 -			brightnessmanager->setBrightness(confInt["brightnessLevel"]);
@@ -596,9 +674,33 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  
  		if (lang == "English") lang = "";
  		if (lang != tr.lang()) {
+diff -uprN a/src/gmenu2x.h b/src/gmenu2x.h
+--- a/src/gmenu2x.h	2026-03-18 21:04:44
++++ b/src/gmenu2x.h	2026-11-30 11:57:58
+@@ -147,7 +147,7 @@ class GMenu2X { (public)
+ 		return std::make_pair(top, s->height() - top - bottom);
+ 	}
+ 
+-	//std::shared_ptr<PowerSaver> powerSaver;
++	std::shared_ptr<PowerSaver> powerSaver;
+ 	InputManager input;
+ #ifdef ENABLE_CPUFREQ
+ 	Cpu cpu;
+diff -uprN a/src/inputmanager.cpp b/src/inputmanager.cpp
+--- a/src/inputmanager.cpp	2026-03-18 21:04:44
++++ b/src/inputmanager.cpp	2026-11-30 11:58:27
+@@ -292,7 +292,7 @@ bool InputManager::getButton(Button *button, bool wait
+ 		return false;
+ 
+ 	if (wait)
+-		// PowerSaver::getInstance()->resetScreenTimer();
++		PowerSaver::getInstance()->resetScreenTimer();
+ 
+ 	return true;
+ }
 diff -uprN a/src/menu.cpp b/src/menu.cpp
---- a/src/menu.cpp	2026-03-18 21:06:46.320823991 +0800
-+++ b/src/menu.cpp	2026-03-18 21:08:38.090825011 +0800
+--- a/src/menu.cpp	2026-11-30 11:36:23
++++ b/src/menu.cpp	2026-11-30 11:53:49
 @@ -171,7 +171,7 @@ void Menu::updateSectionTextSurfaces() {
  	const auto &font = *gmenu2x.font;
  	section_text_surfaces.resize(sections.size());
@@ -608,9 +710,106 @@ diff -uprN a/src/menu.cpp b/src/menu.cpp
  }
  
  void Menu::calcSectionRange(int &leftSection, int &rightSection) {
+diff -uprN a/src/powersaver.cpp b/src/powersaver.cpp
+--- a/src/powersaver.cpp	2026-03-18 21:04:44
++++ b/src/powersaver.cpp	2026-11-30 12:40:36
+@@ -2,14 +2,41 @@
+ #include "debug.h"
+ 
+ #include <cassert>
+-#include <cerrno>
+ #include <cstdio>
+-#include <cstring>
+-#include <fcntl.h>
+-#include <unistd.h>
++#include <cstdlib>
+ 
+ std::shared_ptr<PowerSaver> PowerSaver::instance;
+ 
++/* FUNKEYS controls the backlight through the "brightness" command.
++ * Keep the level seen before sleeping so that any key press can restore it. */
++static unsigned int readBrightness()
++{
++	FILE *pipe = popen("brightness get", "r");
++	if (!pipe)
++		return 100;
++
++	char buf[64] = {0};
++	if (!fgets(buf, sizeof(buf), pipe)) {
++		pclose(pipe);
++		return 100;
++	}
++	pclose(pipe);
++
++	char *end = NULL;
++	long level = strtol(buf, &end, 10);
++	if (end == buf || level < 0 || level > 100)
++		return 100;
++	return static_cast<unsigned int>(level);
++}
++
++static void writeBrightness(unsigned int level)
++{
++	char cmd[64];
++	snprintf(cmd, sizeof(cmd), "brightness set %u", level);
++	int ret = system(cmd);
++	(void)ret;
++}
++
+ Uint32 screenTimerCallback(Uint32 timeout, void *d) {
+ 	unsigned int * old_ticks = (unsigned int *) d;
+ 	unsigned int new_ticks = SDL_GetTicks();
+@@ -36,6 +63,8 @@ PowerSaver::PowerSaver()
+ PowerSaver::PowerSaver()
+ 	: screenState(false)
+ 	, screenTimeout(0)
++	, timeout_startms(0)
++	, savedBrightness(readBrightness())
+ 	, screenTimer(nullptr)
+ {
+ 	enableScreen();
+@@ -76,22 +105,13 @@ void PowerSaver::removeScreenTimer() {
+ 	}
+ }
+ 
+-#define SCREEN_BLANK_PATH "/sys/class/graphics/fb0/blank"
+ void PowerSaver::setScreenBlanking(bool state) {
+-	const char *path = SCREEN_BLANK_PATH;
+-	const char *blank = state
+-		? "0" /* FB_BLANK_UNBLANK */
+-		: "4" /* FB_BLANK_POWERDOWN */;
+-
+-	int fd = open(path, O_RDWR);
+-	if (fd == -1) {
+-		WARNING("Failed to open '%s': %s\n", path, strerror(errno));
++	if (state) {
++		/* A saved level of 0 would leave the display dark after wake up. */
++		writeBrightness(savedBrightness == 0 ? 100 : savedBrightness);
+ 	} else {
+-		ssize_t written = write(fd, blank, strlen(blank));
+-		if (written == -1) {
+-			WARNING("Error writing '%s': %s\n", path, strerror(errno));
+-		}
+-		close(fd);
++		savedBrightness = readBrightness();
++		writeBrightness(0);
+ 	}
+ 	screenState = state;
+ }
+diff -uprN a/src/powersaver.h b/src/powersaver.h
+--- a/src/powersaver.h	2026-03-18 21:04:44
++++ b/src/powersaver.h	2026-11-30 12:40:24
+@@ -28,6 +28,7 @@ class PowerSaver { (private)
+ 	bool screenState;
+ 	unsigned int screenTimeout;
+ 	unsigned int timeout_startms;
++	unsigned int savedBrightness;
+ 	SDL_TimerID screenTimer;
+ 
+ 	friend Uint32 screenTimerCallback(Uint32 timeout, void *d);
 diff -uprN a/src/selector.cpp b/src/selector.cpp
---- a/src/selector.cpp	2026-03-18 21:06:46.320823991 +0800
-+++ b/src/selector.cpp	2026-04-10 09:12:12.461804497 +0800
+--- a/src/selector.cpp	2026-11-30 11:36:23
++++ b/src/selector.cpp	2026-11-30 11:53:49
 @@ -117,7 +117,7 @@ int Selector::exec(int startSelection) {
  				string path = screendir + trimExtension(fl[selected]) + ".png";
  				auto screenshot = OffscreenSurface::loadImage(path, false);
@@ -621,9 +820,9 @@ diff -uprN a/src/selector.cpp b/src/selector.cpp
  			}
  
 diff -uprN a/src/surface.cpp b/src/surface.cpp
---- a/src/surface.cpp	2026-03-18 21:06:46.320823991 +0800
-+++ b/src/surface.cpp	2026-04-10 09:14:55.341803613 +0800
-@@ -61,6 +61,50 @@ ostream& operator<<(ostream& os, RGBACol
+--- a/src/surface.cpp	2026-11-30 11:36:23
++++ b/src/surface.cpp	2026-11-30 11:53:49
+@@ -61,6 +61,50 @@ ostream& operator<<(ostream& os, RGBAColor const& colo
  	return os;
  }
  
@@ -675,9 +874,9 @@ diff -uprN a/src/surface.cpp b/src/surface.cpp
  // Surface:
  
 diff -uprN a/src/surface.h b/src/surface.h
---- a/src/surface.h	2026-04-10 09:10:11.061805156 +0800
-+++ b/src/surface.h	2026-04-10 09:12:40.901804343 +0800
-@@ -79,6 +79,7 @@ public:
+--- a/src/surface.h	2026-11-30 11:36:23
++++ b/src/surface.h	2026-11-30 11:53:49
+@@ -79,6 +79,7 @@ class Surface { (public)
  	SDL_Surface *getSurface() {
  		return raw;
  	}
@@ -685,3 +884,17 @@ diff -uprN a/src/surface.h b/src/surface.h
  
  protected:
  	Surface(SDL_Surface *raw) : raw(raw) {}
+diff -uprN a/src/utilities.cpp b/src/utilities.cpp
+--- a/src/utilities.cpp	2026-03-18 21:04:44
++++ b/src/utilities.cpp	2026-11-30 11:58:33
+@@ -239,8 +239,8 @@ void request_repaint()
+ 
+ void request_repaint()
+ {
+-	// if (!PowerSaver::getInstance()->getScreenState())
+-		// return;
++	if (!PowerSaver::getInstance()->getScreenState())
++		return;
+ 
+ 	SDL_UserEvent e = { SDL_USEREVENT };
+ 
