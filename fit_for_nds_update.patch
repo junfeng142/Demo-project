@@ -1,0 +1,434 @@
+diff -uprN a/sdl2/src/video/mmiyoo/SDL_event_mmiyoo.c b/sdl2/src/video/mmiyoo/SDL_event_mmiyoo.c
+--- a/sdl2/src/video/mmiyoo/SDL_event_mmiyoo.c	2026-11-30 08:21:00
++++ b/sdl2/src/video/mmiyoo/SDL_event_mmiyoo.c	2026-11-30 11:06:31
+@@ -271,6 +271,15 @@ static int hit_hotkey(uint32_t bit)
+     return (hotkey ^ mask) ? 0 : 1;
+ }
+ 
++#ifdef FUNKEYS
++static int hit_hotkey_select(uint32_t bit)
++{
++    uint32_t mask = (1 << bit) | (1 << MYKEY_SELECT);
++
++    return (hotkey ^ mask) ? 0 : 1;
++}
++#endif
++
+ static void set_key(uint32_t bit, int val)
+ {
+     if (val) {
+@@ -287,6 +296,14 @@ static void set_key(uint32_t bit, int val)
+         if (bit == MYKEY_START) {
+             hotkey = (1 << MYKEY_START);
+         }
++        else if (bit == MYKEY_SELECT) {
++            if (hotkey & (1 << MYKEY_START)) {
++                hotkey = (1 << MYKEY_START) | (1 << MYKEY_SELECT);
++            }
++            else {
++                hotkey = (1 << MYKEY_SELECT);
++            }
++        }
+ #endif
+ 
+ #ifdef MMIYOO
+@@ -504,7 +521,11 @@ int EventUpdate(void *data)
+                         set_key(MYKEY_DOWN, 0);
+                     }
+ 
++#ifdef FUNKEYS
++                    if (hotkey_mask && hit_hotkey(MYKEY_R1)) {
++#else
+                     if (hotkey_mask && hit_hotkey(MYKEY_LEFT)) {
++#endif
+ #ifdef MMIYOO
+                         if (nds.hres_mode == 0) {
+                             if (nds.dis_mode > 0) {
+@@ -526,10 +547,18 @@ int EventUpdate(void *data)
+                             lower_speed = 0;
+                         }
+ #endif
++#ifdef FUNKEYS
++                        set_key(MYKEY_R1, 0);
++#else
+                         set_key(MYKEY_LEFT, 0);
++#endif
+                     }
+ 
++#ifdef FUNKEYS
++                    if (hotkey_mask && hit_hotkey_select(MYKEY_R1)) {
++#else
+                     if (hotkey_mask && hit_hotkey(MYKEY_RIGHT)) {
++#endif
+ #ifdef MMIYOO
+                         if (nds.hres_mode == 0) {
+                             if (nds.dis_mode < NDS_DIS_MODE_LAST) {
+@@ -544,9 +573,23 @@ int EventUpdate(void *data)
+ #if defined(TRIMUI) || defined(FUNKEYS) || defined(PANDORA)
+                         set_key(MYKEY_R2, 1);
+ #endif
++#ifdef FUNKEYS
++                        set_key(MYKEY_R1, 0);
++#else
+                         set_key(MYKEY_RIGHT, 0);
++#endif
+                     }
+ 
++#ifdef FUNKEYS
++                    /* START+L1: toggle normal single screen <-> PIP layout */
++                    if (hotkey_mask && hit_hotkey(MYKEY_L1)) {
++                        if (nds.hres_mode == 0) {
++                            nds.dis_mode = (nds.dis_mode == NDS_DIS_MODE_PIP) ? NDS_DIS_MODE_S0 : NDS_DIS_MODE_PIP;
++                        }
++                        set_key(MYKEY_L1, 0);
++                    }
++#endif
++
+                     if (hotkey_mask && hit_hotkey(MYKEY_A)) {
+ #ifdef MMIYOO
+                         if ((evt.mode == MMIYOO_KEYPAD_MODE) && (nds.hres_mode == 0)) {
+@@ -708,6 +751,24 @@ int EventUpdate(void *data)
+                     }
+ #endif
+ 
++#ifdef FUNKEYS
++                    if (hotkey_mask && hit_hotkey_select(MYKEY_X)) {
++                        nds_change_slot(1);
++                        set_key(MYKEY_X, 0);
++                    }
++
++                    if (hotkey_mask && hit_hotkey_select(MYKEY_Y)) {
++                        nds_change_slot(-1);
++                        set_key(MYKEY_Y, 0);
++                    }
++#endif
++
++#ifdef FUNKEYS
++                    if (hotkey_mask && hit_hotkey_select(MYKEY_B)) {
++                        set_key(MYKEY_QSAVE, 1);
++                        set_key(MYKEY_B, 0);
++                    }
++#else
+                     if (hotkey_mask && hit_hotkey(MYKEY_R1)) {
+ #ifdef MMIYOO
+                         static int pre_ff = 0;
+@@ -724,7 +785,14 @@ int EventUpdate(void *data)
+ #endif
+                         set_key(MYKEY_R1, 0);
+                     }
++#endif
+ 
++#ifdef FUNKEYS
++                    if (hotkey_mask && hit_hotkey_select(MYKEY_A)) {
++                        set_key(MYKEY_QLOAD, 1);
++                        set_key(MYKEY_A, 0);
++                    }
++#else
+                     if (hotkey_mask && hit_hotkey(MYKEY_L1)) {
+ #ifdef MMIYOO
+                         set_key(MYKEY_EXIT, 1);
+@@ -735,6 +803,7 @@ int EventUpdate(void *data)
+ #endif
+                         set_key(MYKEY_L1, 0);
+                     }
++#endif
+ 
+ #if defined(MMIYOO) || defined(QX1000)
+                     if (hotkey_mask && hit_hotkey(MYKEY_R2)) {
+diff -uprN a/sdl2/src/video/mmiyoo/SDL_video_mmiyoo.c b/sdl2/src/video/mmiyoo/SDL_video_mmiyoo.c
+--- a/sdl2/src/video/mmiyoo/SDL_video_mmiyoo.c	2026-11-30 08:21:00
++++ b/sdl2/src/video/mmiyoo/SDL_video_mmiyoo.c	2026-11-30 11:06:06
+@@ -1399,6 +1399,181 @@ int process_drastic_menu(void)
+     return 0;
+ }
+ 
++#ifdef FUNKEYS
++void nds_change_slot(int step)
++{
++    uint32_t slot = *((uint32_t *)VAR_SYSTEM_SAVESTATE_NUM);
++
++    slot = (slot + step + 10) % 10;
++    *((uint32_t *)VAR_SYSTEM_SAVESTATE_NUM) = slot;
++    nds.state|= NDS_STATE_SLOT;
++}
++
++/*
++ * PIP layout on the 320x240 RGB565 framebuffer:
++ *   - main screen (current active screen) -> left 256x192, 1:1 full pixels, vertically centered
++ *   - top screen thumbnail  -> right 64x48
++ *   - bottom screen thumbnail -> right 64x48
++ * Both thumbnails are stacked and vertically centered in the 64x192 strip.
++ * src_stride is the number of uint16 pixels per source row (256 in 256x192 mode).
++ * Thumbnails use a 4:1 decimation (take 1 of every 4 pixels) so no scaling
++ * maths is needed: 256/4 = 64 columns, 192/4 = 48 rows, keeping the 4:3 aspect.
++ */
++void draw_pip_screen(uint16_t *main_src, uint16_t *top_src, uint16_t *bot_src, int src_stride)
++{
++    static uint16_t thumb_buf[2][64 * 48];
++    uint16_t *dst = (uint16_t *)gfx.hw.mem;
++    uint16_t *s;
++    uint16_t *srow;
++    uint16_t *d;
++    int x = 0;
++    int y = 0;
++    int thumb_w = 64;
++    int thumb_h = 48;
++    int strip_x = 256;
++    int strip_y = (FB_H - 192) >> 1;
++    int thumb_y0 = strip_y + ((192 - (thumb_h * 2)) >> 1);
++
++    if ((main_src == NULL) || (src_stride <= 0)) {
++        return;
++    }
++
++    /*
++     * Compose both thumbnails off-screen first. Writing them pixel-by-pixel
++     * straight into the framebuffer is visible on FUNKEYS' single-buffered
++     * display (no vsync) and looks like flicker in the preview strip.
++     * A 4:1 decimation is a plain "copy one, skip three" walk - no divides.
++     */
++    if (top_src) {
++        srow = top_src;
++        d = thumb_buf[0];
++        for (y = 0; y < thumb_h; y++) {
++            s = srow;
++            for (x = 0; x < thumb_w; x++) {
++                *d++ = *s;
++                s += 4;
++            }
++            srow += 4 * src_stride;
++        }
++    }
++
++    if (bot_src) {
++        srow = bot_src;
++        d = thumb_buf[1];
++        for (y = 0; y < thumb_h; y++) {
++            s = srow;
++            for (x = 0; x < thumb_w; x++) {
++                *d++ = *s;
++                s += 4;
++            }
++            srow += 4 * src_stride;
++        }
++    }
++
++    /*
++     * Clear only the border areas that are not overwritten every frame.
++     * IMPORTANT: never clear the thumbnail rows here. On FUNKEYS' single-
++     * buffered display, clearing them and repainting later in this same call
++     * leaves a black gap that the scanline catches as strong flicker in the
++     * two preview windows. The thumbnails fully cover their rows every frame,
++     * so those rows need no clearing at all (same as the main picture).
++     */
++    memset(dst, 0, strip_y * FB_W * sizeof(uint16_t));
++    memset(dst + ((strip_y + 192) * FB_W), 0, strip_y * FB_W * sizeof(uint16_t));
++    for (y = strip_y; y < thumb_y0; y++) {
++        memset(dst + ((y * FB_W) + strip_x), 0, (FB_W - strip_x) * sizeof(uint16_t));
++    }
++    for (y = (thumb_y0 + (thumb_h * 2)); y < (strip_y + 192); y++) {
++        memset(dst + ((y * FB_W) + strip_x), 0, (FB_W - strip_x) * sizeof(uint16_t));
++    }
++
++    /* Main screen: full 256 columns of the 256x192 source, 1:1 copy. */
++    for (y = 0; y < 192; y++) {
++        s = main_src + (y * src_stride);
++        d = dst + ((strip_y + y) * FB_W);
++        memcpy(d, s, 256 * sizeof(uint16_t));
++    }
++
++    /* Blit the composed thumbnails with fast whole-row copies. */
++    for (y = 0; y < thumb_h; y++) {
++        memcpy(dst + ((thumb_y0 + y) * FB_W) + strip_x,
++               thumb_buf[0] + (y * thumb_w), thumb_w * sizeof(uint16_t));
++    }
++    for (y = 0; y < thumb_h; y++) {
++        memcpy(dst + ((thumb_y0 + thumb_h + y) * FB_W) + strip_x,
++               thumb_buf[1] + (y * thumb_w), thumb_w * sizeof(uint16_t));
++    }
++}
++
++/*
++ * FUNKEYS-only on-screen hint drawing. GFX_Copy() on FUNKEYS ignores the
++ * destination rect, so the generic draw_info() always lands at y=24 (on top
++ * of the game image). This writes the hint directly into the top black bar
++ * at (x, y) instead, keeping it clear of the picture.
++ */
++void draw_fb_info(const char *info, int x, int y, uint32_t fgcolor, uint32_t bgcolor)
++{
++    SDL_Surface *t0 = NULL;
++    SDL_Surface *t1 = NULL;
++    uint16_t *dst = (uint16_t *)gfx.hw.mem;
++    uint32_t *src = NULL;
++    uint32_t v = 0;
++    SDL_Color fg = {0};
++    int w = 0;
++    int h = 0;
++    int dx = 0;
++    int dy = 0;
++
++    if ((nds.font == NULL) || (info == NULL)) {
++        return;
++    }
++    h = strlen(info);
++    if ((h == 0) || (h >= MAX_PATH)) {
++        return;
++    }
++
++    fg.r = (fgcolor >> 16) & 0xff;
++    fg.g = (fgcolor >> 8) & 0xff;
++    fg.b = (fgcolor >> 0) & 0xff;
++    TTF_SizeUTF8(nds.font, info, &w, &h);
++    t0 = TTF_RenderUTF8_Solid(nds.font, info, fg);
++    if (t0 == NULL) {
++        return;
++    }
++
++    t1 = SDL_CreateRGBSurface(SDL_SWSURFACE, t0->w, t0->h, 32, 0, 0, 0, 0);
++    if (t1) {
++        SDL_FillRect(t1, &t1->clip_rect, bgcolor);
++        SDL_BlitSurface(t0, NULL, t1, NULL);
++        src = (uint32_t *)t1->pixels;
++        for (dy = 0; dy < t1->h; dy++) {
++            if ((y + dy) < 0) {
++                src+= t1->w;
++                continue;
++            }
++            if ((y + dy) >= FB_H) {
++                break;
++            }
++            for (dx = 0; dx < t1->w; dx++) {
++                if ((x + dx) < 0) {
++                    src++;
++                    continue;
++                }
++                if ((x + dx) >= FB_W) {
++                    src++;
++                    continue;
++                }
++                v = *src++;
++                dst[((y + dy) * FB_W) + (x + dx)] =
++                    (uint16_t)(((v & 0xf80000) >> 8) | ((v & 0xfc00) >> 5) | ((v & 0xf8) >> 3));
++            }
++        }
++        SDL_FreeSurface(t1);
++    }
++    SDL_FreeSurface(t0);
++}
++#endif
++
+ static int process_screen(void)
+ {
+     static int need_loadstate = 15;
+@@ -1528,13 +1703,25 @@ static int process_screen(void)
+             sprintf(show_info_buf, " %s ", to_lang("Fast Forward"));
+             nds.state&= ~NDS_STATE_FF;
+         }
++        else if (nds.state & NDS_STATE_SLOT) {
++            show_info_cnt = 50;
++            sprintf(show_info_buf, " Slot %u ", *((uint32_t *)VAR_SYSTEM_SAVESTATE_NUM));
++            nds.state&= ~NDS_STATE_SLOT;
++        }
+     }
+ 
+     nds.screen.bpp = *((uint32_t *)VAR_SDL_SCREEN_BPP);
+     nds.screen.init = *((uint32_t *)VAR_SDL_SCREEN_NEED_INIT);
+ 
+     if (need_reload_bg) {
+-        reload_bg();
++#ifdef FUNKEYS
++        /* PIP mode repaints the whole framebuffer every frame; redrawing the
++         * wallpaper here flashes it through the single-buffered display. */
++        if (nds.dis_mode != NDS_DIS_MODE_PIP)
++#endif
++        {
++            reload_bg();
++        }
+         need_reload_bg -= 1;
+     }
+ 
+@@ -1764,6 +1951,16 @@ static int process_screen(void)
+ #ifdef MMIYOO
+             MI_SYS_FlushInvCache(nds.screen.pixels[idx], nds.screen.pitch[idx] * srt.h);
+ #endif
++#ifdef FUNKEYS
++            if ((nds.dis_mode == NDS_DIS_MODE_PIP) && (nds.screen.hres_mode[idx] == 0)) {
++                uint16_t *top_src = (uint16_t *)(*((uint32_t *)VAR_SDL_SCREEN0_PIXELS));
++                uint16_t *bot_src = (uint16_t *)(*((uint32_t *)VAR_SDL_SCREEN1_PIXELS));
++                uint16_t *main_src = nds.pen.pos ? bot_src : top_src;
++
++                draw_pip_screen(main_src, top_src, bot_src, srt.w);
++            }
++            else
++#endif
+             GFX_Copy(nds.screen.pixels[idx], srt, drt, nds.screen.pitch[idx], 0, rotate);
+ 
+ #ifdef MMIYOO
+@@ -1792,7 +1989,16 @@ static int process_screen(void)
+     }
+ 
+     if (show_info_cnt > 0) {
++#ifdef FUNKEYS
++        if (nds.dis_mode == NDS_DIS_MODE_PIP) {
++            draw_fb_info(show_info_buf, 2, 2, 0xe0e000, 0x000000);
++        }
++        else {
++            draw_info(NULL, show_info_buf, FB_W - get_font_width(show_info_buf), 0, 0xe0e000, 0x000000);
++        }
++#else
+         draw_info(NULL, show_info_buf, FB_W - get_font_width(show_info_buf), 0, 0xe0e000, 0x000000);
++#endif
+         show_info_cnt-= 1;
+     }
+     else if (show_fps && fps_info) {
+@@ -2299,7 +2505,9 @@ static int read_config(void)
+ #endif
+ 
+ #ifdef FUNKEYS
+-    nds.dis_mode = NDS_DIS_MODE_S0;
++    if ((nds.dis_mode != NDS_DIS_MODE_S0) && (nds.dis_mode != NDS_DIS_MODE_PIP)) {
++        nds.dis_mode = NDS_DIS_MODE_S0;
++    }
+ #endif
+ 
+ #ifdef QX1000
+diff -uprN a/sdl2/src/video/mmiyoo/SDL_video_mmiyoo.h b/sdl2/src/video/mmiyoo/SDL_video_mmiyoo.h
+--- a/sdl2/src/video/mmiyoo/SDL_video_mmiyoo.h	2026-11-30 08:21:00
++++ b/sdl2/src/video/mmiyoo/SDL_video_mmiyoo.h	2026-11-30 10:02:53
+@@ -238,9 +238,16 @@
+ #define NDS_DIS_MODE_VH_C1          11
+ #define NDS_DIS_MODE_HH0            12
+ #define NDS_DIS_MODE_HH1            13
++#ifdef FUNKEYS
++#define NDS_DIS_MODE_PIP            14
++#define NDS_DIS_MODE_LAST           14
++#define NDS_DIS_MODE_HRES0          15
++#define NDS_DIS_MODE_HRES1          16
++#else
+ #define NDS_DIS_MODE_LAST           13
+ #define NDS_DIS_MODE_HRES0          14
+ #define NDS_DIS_MODE_HRES1          15
++#endif
+ 
+ #define NDS_ALPHA_MAX               7
+ #define NDS_BORDER_MAX              7
+@@ -248,6 +255,7 @@
+ #define NDS_STATE_QSAVE             1
+ #define NDS_STATE_QLOAD             2
+ #define NDS_STATE_FF                4
++#define NDS_STATE_SLOT              8
+ 
+ #define NDS_SCALE_BLUR              0
+ #define NDS_SCALE_PIXEL             1
+@@ -501,6 +509,11 @@ void snd_nds_reload_config(void);
+ 
+ int snd_nds_savestate(int slot);
+ void snd_nds_reload_config(void);
++void nds_change_slot(int step);
++#ifdef FUNKEYS
++void draw_pip_screen(uint16_t *main_src, uint16_t *top_src, uint16_t *bot_src, int src_stride);
++void draw_fb_info(const char *info, int x, int y, uint32_t fgcolor, uint32_t bgcolor);
++#endif
+ void neon_memcpy(void *dest, const void *src, size_t n);
+ 
+ void GFX_Clear(void);
