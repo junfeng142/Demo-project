@@ -73,3 +73,39 @@ diff -uprN a/dosbox/gcw0.sh b/dosbox/gcw0.sh
 -OLD="\/\* #undef C_UNALIGNED_MEMORY \*\/"
 -NEW="#define C_UNALIGNED_MEMORY 1"
 -sed -i "s/$OLD/$NEW/g" config.h
+diff -uprN a/dosbox/src/gui/sdl_menu.cpp b/dosbox/src/gui/sdl_menu.cpp
+--- a/dosbox/src/gui/sdl_menu.cpp	2026-12-01 19:34:20.161484695 +0800
++++ b/dosbox/src/gui/sdl_menu.cpp	2026-12-01 19:35:19.611485238 +0800
+@@ -309,8 +309,8 @@ int MENU_CheckEvent(SDL_Event *event)
+         if(sym == SDLK_DOWN) MENU_MoveCursor(1);
+         if(sym == SDLK_LEFT) MENU_Decrease();
+         if(sym == SDLK_RIGHT) MENU_Increase();
+-        if(sym == SDLK_LCTRL) MENU_Activate(); // A - normal keypress
+-        if(sym == SDLK_LALT) MENU_Toggle();    // B - exit
++        if(sym == SDLK_SPACE) MENU_Activate(); // A - normal keypress
++        if(sym == SDLK_LCTRL) MENU_Toggle();    // B - exit
+     }
+     
+     if(sym >= 0 && sym < 1024) keystates[sym] = keystate;
+diff -uprN a/dosbox/src/gui/sdlmain.cpp b/dosbox/src/gui/sdlmain.cpp
+--- a/dosbox/src/gui/sdlmain.cpp	2026-12-01 19:00:28.391466150 +0800
++++ b/dosbox/src/gui/sdlmain.cpp	2026-12-01 19:24:18.881479207 +0800
+@@ -1871,15 +1871,15 @@ void GFX_Events()
+                 
+             default:
+                 
+-                if(event.key.keysym.sym == SDLK_RETURN) start_pressed = (event.type == SDL_KEYDOWN);
++//                if(event.key.keysym.sym == SDLK_RETURN) start_pressed = (event.type == SDL_KEYDOWN);
+                 if(event.key.keysym.sym == SDLK_ESCAPE) select_pressed = (event.type == SDL_KEYDOWN);
+                 
+-                if(start_pressed && select_pressed)
++                if(select_pressed)
+                 {
+                     MENU_Toggle();
+                     PauseDOSBox(menu_active);
+                     
+-                    start_pressed = select_pressed = 0;
++                    select_pressed = 0;
+                     
+                     return;
+                 }
