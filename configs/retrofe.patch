@@ -1,6 +1,99 @@
+diff -uprN a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launcher.cpp
+--- a/RetroFE/Source/Execute/Launcher.cpp	2026-12-01 21:49:48
++++ b/RetroFE/Source/Execute/Launcher.cpp	2026-12-01 21:49:48
+@@ -165,6 +165,78 @@ bool Launcher::run(std::string collection, Item *colle
+     return res;
+ }
+ 
++/* Launch the configured launcher directly for a collection that has no
++ * list.path.  No ROM item is selected, so all item variables stay empty. */
++bool Launcher::runCollection(std::string collection)
++{
++    std::string launcher;
++    std::string executablePath;
++    std::string args;
++    std::string currentDirectory;
++    bool res = true;
++
++    if(!launcherName(launcher, collection))
++    {
++        return false;
++    }
++
++    if(!launcherExecutable(executablePath, launcher))
++    {
++        Logger::write(Logger::ZONE_ERROR, "Launcher", "Failed to find launcher executable (launcher: " + launcher + " executable: " + executablePath + ")");
++        return false;
++    }
++
++    /* Arguments are optional for a collection launcher. */
++    (void)config_.getProperty("launchers." + launcher + ".arguments", args);
++
++    args = replaceVariables(args, "", collection, "", "", collection);
++    executablePath = replaceVariables(executablePath, "", collection, "", "", collection);
++
++    std::string currentDirectoryKey = "launchers." + launcher + ".currentDirectory";
++    currentDirectory = Utils::getDirectory(executablePath);
++    config_.getProperty(currentDirectoryKey, currentDirectory);
++    currentDirectory = replaceVariables(currentDirectory, "", collection, "", "", collection);
++
++    /* Restart audio amp */
++    system(SHELL_CMD_AUDIO_AMP_ON);
++
++    /* Execute launcher */
++    if(!execute(executablePath, args, currentDirectory))
++    {
++        Logger::write(Logger::ZONE_ERROR, "Launcher", "Failed to launch collection launcher.");
++        res = false;
++    }
++
++    /* Stop audio amp */
++    system(SHELL_CMD_AUDIO_AMP_OFF);
++
++    /* Restore default keymap */
++    Logger::write(Logger::ZONE_INFO, "Launcher", "Applying keymap default");
++    system(SHELL_CMD_MAPPING_DEFAULT);
++
++    /* Restore retrofe PID */
++    char shellCmd[20];
++    sprintf(shellCmd, "%s %d", SHELL_CMD_PID_RECORD, getpid());
++    Utils::executeRawPath((const char*)shellCmd);
++
++    /* Clean VT */
++    int current_VT = Utils::getVTid();
++    if(current_VT >= 0)
++    {
++        printf("Cleaning VT %d\n", current_VT);
++        Utils::termfix(current_VT);
++    }
++    else
++    {
++        for(int i=0; i<=12; i++)
++        {
++            Utils::termfix(i);
++        }
++    }
++
++    return res;
++}
++
+ std::string Launcher::replaceVariables(std::string str,
+                                        std::string itemFilePath,
+                                        std::string itemName,
+diff -uprN a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher.h
+--- a/RetroFE/Source/Execute/Launcher.h	2026-12-01 21:49:48
++++ b/RetroFE/Source/Execute/Launcher.h	2026-12-01 21:49:48
+@@ -26,6 +26,7 @@ class Launcher (public)
+ public:
+     Launcher(Configuration &c);
+     bool run(std::string collection, Item *collectionItem);
++    bool runCollection(std::string collection);
+ 
+ private:
+     std::string replaceString(
 diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp
---- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-04-08 10:07:10.027558988 +0800
-+++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-04-08 20:17:15.962075203 +0800
+--- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-01 21:49:48
++++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-01 21:49:48
 @@ -27,7 +27,6 @@
  #include <iostream>
  #include <algorithm>
@@ -9,7 +102,7 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
  ReloadableScrollingText::ReloadableScrollingText(Configuration &config, bool systemMode, 
      bool layoutMode, bool menuMode, 
      std::string type, std::string textFormat, std::string singlePrefix, 
-@@ -49,10 +48,8 @@ ReloadableScrollingText::ReloadableScrol
+@@ -49,10 +48,8 @@ ReloadableScrollingText::ReloadableScrollingText(Confi
      , pluralPrefix_(pluralPrefix)
      , pluralPostfix_(pluralPostfix)
      , alignment_(alignment)
@@ -22,7 +115,7 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
      , direction_(direction)
      , scrollingSpeed_(scrollingSpeed)
      , startPosition_(startPosition)
-@@ -67,928 +64,505 @@ ReloadableScrollingText::ReloadableScrol
+@@ -67,928 +64,505 @@ ReloadableScrollingText::ReloadableScrollingText(Confi
      , scrollForward_(true)
      , needScrolling_(true)
      , needRender_(false)
@@ -289,25 +382,6 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -                loadText( selectedItem->collectionInfo->name, type_, basename, "", false );
 -              }
 -
--            }
--            else // item is a submenu
--            {
--
--              // check the master collection for the artifact
--              loadText( collectionName, type_, basename, "", false );
--
--              // check the collection for the artifact
--              if (text_.empty( ))
--              {
--                loadText( selectedItem->collectionInfo->name, type_, basename, "", false );
--              }
--
--              // check the submenu collection for the system artifact
--              if (text_.empty( ))
--              {
--                loadText( selectedItem->name, type_, type_, "", true );
--              }
--
 +            if (selectedItem->leaf) { // item is a leaf
 +                // check the master collection for the artifact
 +                loadText(collectionName, type_, basename, "", false);
@@ -330,6 +404,25 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +                    loadText(selectedItem->name, type_, type_, "", true);
 +                }
              }
+-            else // item is a submenu
+-            {
+-
+-              // check the master collection for the artifact
+-              loadText( collectionName, type_, basename, "", false );
+-
+-              // check the collection for the artifact
+-              if (text_.empty( ))
+-              {
+-                loadText( selectedItem->collectionInfo->name, type_, basename, "", false );
+-              }
+-
+-              // check the submenu collection for the system artifact
+-              if (text_.empty( ))
+-              {
+-                loadText( selectedItem->name, type_, type_, "", true );
+-              }
+-
+-            }
 -
          }
      }
@@ -467,14 +560,6 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -            if (page.getSelectedIndex() == 0)
 -            {
 -                ss << singlePrefix_ << (page.getSelectedIndex()+1) << pluralPostfix_;
--            }
--            else if (page.getSelectedIndex() == 1)
--            {
--                ss << singlePrefix_ << (page.getSelectedIndex()+1) << singlePostfix_;
--            }
--            else
--            {
--                ss << pluralPrefix_ << (page.getSelectedIndex()+1) << pluralPostfix_;
 +        } else if (type_ == "collectionIndex") {
 +            if (page.getSelectedIndex() == 0) {
 +                ss << singlePrefix_ << (page.getSelectedIndex() + 1) << pluralPostfix_;
@@ -482,7 +567,10 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +                ss << singlePrefix_ << (page.getSelectedIndex() + 1) << singlePostfix_;
 +            } else {
 +                ss << pluralPrefix_ << (page.getSelectedIndex() + 1) << pluralPostfix_;
-+            }
+             }
+-            else if (page.getSelectedIndex() == 1)
+-            {
+-                ss << singlePrefix_ << (page.getSelectedIndex()+1) << singlePostfix_;
 +        } else if (type_ == "collectionIndexSize") {
 +            if (page.getSelectedIndex() == 0) {
 +                ss << singlePrefix_ << (page.getSelectedIndex() + 1) << "/" << page.getCollectionSize() << pluralPostfix_;
@@ -491,6 +579,10 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +            } else {
 +                ss << pluralPrefix_ << (page.getSelectedIndex() + 1) << "/" << page.getCollectionSize() << pluralPostfix_;
              }
+-            else
+-            {
+-                ss << pluralPrefix_ << (page.getSelectedIndex()+1) << pluralPostfix_;
+-            }
 +        } else if (!selectedItem->leaf) { // item is not a leaf
 +            (void)config_.getProperty("collections." + selectedItem->name + "." + type_, text);
          }
@@ -605,13 +697,6 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +        } else {
              imageMaxWidth = baseViewInfo.MaxWidth;
          }
--
--        //printf("imageWidth * scaleX_ - currentPosition_ = %f, imageMaxWidth = %f\n", imageWidth * scaleX_ - currentPosition_, imageMaxWidth);
--
--	if ( imageWidth * scaleX_ - currentPosition_ <= imageMaxWidth )
--	{
--	    needScrolling_ = false;
--	}
 +        
 +        float textWidth = renderedWidth_ * scaleX_;
 +        float startPos = startPosition_ * scaleX_;
@@ -638,9 +723,15 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +        } else {
 +            needScrolling_ = true;
 +        }
-     }
- }
++    }
++}
  
+-        //printf("imageWidth * scaleX_ - currentPosition_ = %f, imageMaxWidth = %f\n", imageWidth * scaleX_ - currentPosition_, imageMaxWidth);
+-
+-	if ( imageWidth * scaleX_ - currentPosition_ <= imageMaxWidth )
+-	{
+-	    needScrolling_ = false;
+-	}
 +void ReloadableScrollingText::renderTextToSurface()
 +{
 +    if (text_.empty()) return;
@@ -657,7 +748,7 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +            if (i > 0) displayText += "\n";
 +            displayText += text_[i];
 +        }
-+    }
+     }
 +    
 +    SDL_Surface* surface = font->renderText(displayText);
 +    if (!surface) return;
@@ -665,14 +756,14 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +    renderedText_ = surface;
 +    renderedWidth_ = surface->w;
 +    renderedHeight_ = surface->h;
-+}
+ }
+ 
  
 -void ReloadableScrollingText::loadText( std::string collection, std::string type, std::string basename, std::string filepath, bool systemMode )
--{
- 
 +void ReloadableScrollingText::loadText(std::string collection, std::string type, std::string basename, 
 +                                        std::string filepath, bool systemMode)
-+{
+ {
+-
      std::string textPath = "";
 -
 +    
@@ -776,7 +867,49 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -        if (baseViewInfo.Width < baseViewInfo.MaxWidth && baseViewInfo.Width > 0)
 -        {
 -            imageMaxWidth = baseViewInfo.Width;
--        }
++    Component::draw();
++    
++    if (!renderedText_ || baseViewInfo.Alpha <= 0.0f) {
++        return;
++    }
++    
++    Font* font = baseViewInfo.font ? baseViewInfo.font : fontInst_;
++    if (!font) return;
++    
++    // 获取显示区域大小
++    float imageMaxWidth = 0;
++    float imageMaxHeight = 0;
++    
++    if (baseViewInfo.Width < baseViewInfo.MaxWidth && baseViewInfo.Width > 0) {
++        imageMaxWidth = baseViewInfo.Width;
++    } else {
++        imageMaxWidth = baseViewInfo.MaxWidth;
++    }
++    
++    if (baseViewInfo.Height < baseViewInfo.MaxHeight && baseViewInfo.Height > 0) {
++        imageMaxHeight = baseViewInfo.Height;
++    } else {
++        imageMaxHeight = baseViewInfo.MaxHeight;
++    }
++    
++    float xOrigin = baseViewInfo.XRelativeToOrigin();
++    float yOrigin = baseViewInfo.YRelativeToOrigin();
++    
++    if (direction_ == "horizontal") {
++        // 水平滚动：只显示可见部分
++        float textWidth = renderedWidth_ * scaleX_;
++        
++        // 计算源矩形
++        SDL_Rect srcRect;
++        srcRect.x = static_cast<int>(currentPosition_ / scaleX_);
++        if (srcRect.x < 0) srcRect.x = 0;
++        if (srcRect.x >= renderedWidth_) return;
++        
++        srcRect.y = 0;
++        srcRect.w = static_cast<int>(imageMaxWidth / scaleX_);
++        if (srcRect.x + srcRect.w > renderedWidth_) {
++            srcRect.w = renderedWidth_ - srcRect.x;
+         }
 -        else
 -        {
 -            imageMaxWidth = baseViewInfo.MaxWidth;
@@ -863,7 +996,33 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -            if (currentPosition_ < 0)
 -            {
 -                rect.x -= static_cast<int>( currentPosition_ );
--            }
++        srcRect.h = renderedHeight_;
++        
++        // 计算目标矩形
++        SDL_Rect destRect;
++        destRect.w = static_cast<int>(srcRect.w * scaleX_);
++        destRect.h = static_cast<int>(srcRect.h * scaleY_);
++        destRect.x = static_cast<int>(xOrigin) - destRect.w / 2;
++        destRect.y = static_cast<int>(yOrigin) + destRect.h / 2;
++        
++        // 渲染
++        SDL::renderCopy(renderedText_, baseViewInfo.Alpha, &srcRect, &destRect, baseViewInfo);
++        
++        // 滚动位置更新
++        if (needScrolling_) {
++            float textEnd = textWidth - currentPosition_;
++            
++            // 重置滚动位置
++            if (scrollForward_ && waitStartTime_ <= 0 && textEnd <= imageMaxWidth) {
++                waitEndTime_ = endTime_;
++                scrollForward_ = false;
++                needRender_ = true;
++            } else if (!scrollForward_ && waitEndTime_ <= 0 && currentPosition_ <= -startPosition_ * scaleX_) {
++                waitStartTime_ = startTime_;
++                currentPosition_ = -startPosition_ * scaleX_;
++                scrollForward_ = true;
++                needRender_ = true;
+             }
 -
 -            for (unsigned int l = 0; l < text_.size( ); ++l)
 -            {
@@ -983,7 +1142,7 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -		  needRender_ = true;
 -		}
 -            }
--        }
+         }
 -        else if (direction_ == "vertical")
 -        {
 -
@@ -1194,86 +1353,6 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -                currentPosition_ = -startPosition_ * scaleY_;
 -            }
 -
--        }
-+    Component::draw();
-+    
-+    if (!renderedText_ || baseViewInfo.Alpha <= 0.0f) {
-+        return;
-     }
--}
--
--bool ReloadableScrollingText::mustRender(  )
--{
--    if ( Component::mustRender(  ) ) return true;
--
--    if (!text_.empty( ) && baseViewInfo.Alpha > 0.0f && needRender_)
--    {
-+    
-+    Font* font = baseViewInfo.font ? baseViewInfo.font : fontInst_;
-+    if (!font) return;
-+    
-+    // 获取显示区域大小
-+    float imageMaxWidth = 0;
-+    float imageMaxHeight = 0;
-+    
-+    if (baseViewInfo.Width < baseViewInfo.MaxWidth && baseViewInfo.Width > 0) {
-+        imageMaxWidth = baseViewInfo.Width;
-+    } else {
-+        imageMaxWidth = baseViewInfo.MaxWidth;
-+    }
-+    
-+    if (baseViewInfo.Height < baseViewInfo.MaxHeight && baseViewInfo.Height > 0) {
-+        imageMaxHeight = baseViewInfo.Height;
-+    } else {
-+        imageMaxHeight = baseViewInfo.MaxHeight;
-+    }
-+    
-+    float xOrigin = baseViewInfo.XRelativeToOrigin();
-+    float yOrigin = baseViewInfo.YRelativeToOrigin();
-+    
-+    if (direction_ == "horizontal") {
-+        // 水平滚动：只显示可见部分
-+        float textWidth = renderedWidth_ * scaleX_;
-+        
-+        // 计算源矩形
-+        SDL_Rect srcRect;
-+        srcRect.x = static_cast<int>(currentPosition_ / scaleX_);
-+        if (srcRect.x < 0) srcRect.x = 0;
-+        if (srcRect.x >= renderedWidth_) return;
-+        
-+        srcRect.y = 0;
-+        srcRect.w = static_cast<int>(imageMaxWidth / scaleX_);
-+        if (srcRect.x + srcRect.w > renderedWidth_) {
-+            srcRect.w = renderedWidth_ - srcRect.x;
-+        }
-+        srcRect.h = renderedHeight_;
-+        
-+        // 计算目标矩形
-+        SDL_Rect destRect;
-+        destRect.w = static_cast<int>(srcRect.w * scaleX_);
-+        destRect.h = static_cast<int>(srcRect.h * scaleY_);
-+        destRect.x = static_cast<int>(xOrigin) - destRect.w / 2;
-+        destRect.y = static_cast<int>(yOrigin) + destRect.h / 2;
-+        
-+        // 渲染
-+        SDL::renderCopy(renderedText_, baseViewInfo.Alpha, &srcRect, &destRect, baseViewInfo);
-+        
-+        // 滚动位置更新
-+        if (needScrolling_) {
-+            float textEnd = textWidth - currentPosition_;
-+            
-+            // 重置滚动位置
-+            if (scrollForward_ && waitStartTime_ <= 0 && textEnd <= imageMaxWidth) {
-+                waitEndTime_ = endTime_;
-+                scrollForward_ = false;
-+                needRender_ = true;
-+            } else if (!scrollForward_ && waitEndTime_ <= 0 && currentPosition_ <= -startPosition_ * scaleX_) {
-+                waitStartTime_ = startTime_;
-+                currentPosition_ = -startPosition_ * scaleX_;
-+                scrollForward_ = true;
-+                needRender_ = true;
-+            }
-+        }
 +        
 +    } else if (direction_ == "vertical") {
 +        // 垂直滚动
@@ -1290,7 +1369,7 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +        srcRect.h = static_cast<int>(imageMaxHeight / scaleY_);
 +        if (srcRect.y + srcRect.h > renderedHeight_) {
 +            srcRect.h = renderedHeight_ - srcRect.y;
-+        }
+         }
 +        
 +        // 计算目标矩形
 +        SDL_Rect destRect;
@@ -1308,11 +1387,16 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +            waitEndTime_ = endTime_;
 +            currentPosition_ = -startPosition_ * scaleY_;
 +        }
-+    }
-+}
-+
+     }
+ }
+ 
+-bool ReloadableScrollingText::mustRender(  )
 +bool ReloadableScrollingText::mustRender()
-+{
+ {
+-    if ( Component::mustRender(  ) ) return true;
+-
+-    if (!text_.empty( ) && baseViewInfo.Alpha > 0.0f && needRender_)
+-    {
 +    if (Component::mustRender()) return true;
 +    
 +    if (renderedText_ && baseViewInfo.Alpha > 0.0f && needRender_) {
@@ -1325,9 +1409,9 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
      return false;
  }
 diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h
---- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-04-07 19:53:49.948006272 +0800
-+++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-04-08 19:11:19.882065521 +0800
-@@ -38,6 +38,7 @@ private:
+--- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-01 21:49:48
++++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-01 21:49:48
+@@ -38,6 +38,7 @@ class ReloadableScrollingText : public Component (priv
      void reloadTexture( );
      void reloadTexture( bool previousItem );
      void loadText( std::string collection, std::string type, std::string basename, std::string filepath, bool systemMode );
@@ -1335,7 +1419,7 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/Retro
      Configuration           &config_;
      bool                     systemMode_;
      bool                     layoutMode_;
-@@ -67,4 +68,8 @@ private:
+@@ -67,4 +68,8 @@ class ReloadableScrollingText : public Component (priv
      bool                     scrollForward_;
      bool                     needScrolling_;
      bool                     needRender_;
@@ -1345,9 +1429,9 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/Retro
 +    int                      renderedHeight_; // 渲染高度
  };
 diff -uprN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source/Graphics/Component/ScrollingList.cpp
---- a/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-04-07 20:24:28.558008571 +0800
-+++ b/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-04-09 20:44:05.470039341 +0800
-@@ -734,7 +734,7 @@ bool ScrollingList::allocateTexture( uns
+--- a/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-01 21:49:48
++++ b/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-01 21:49:48
+@@ -734,7 +734,7 @@ bool ScrollingList::allocateTexture( unsigned int inde
  
      if ( !t )
      {
@@ -1357,9 +1441,9 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Sourc
  
      if ( t )
 diff -uprN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/Component/Text.h
---- a/RetroFE/Source/Graphics/Component/Text.h	2026-04-07 19:55:46.778006418 +0800
-+++ b/RetroFE/Source/Graphics/Component/Text.h	2026-04-08 13:17:16.647497103 +0800
-@@ -43,4 +43,7 @@ private:
+--- a/RetroFE/Source/Graphics/Component/Text.h	2026-12-01 21:49:48
++++ b/RetroFE/Source/Graphics/Component/Text.h	2026-12-01 21:49:48
+@@ -43,4 +43,7 @@ class Text : public Component (private)
      Font       *fontInst_;
      float       scaleX_;
      float       scaleY_;
@@ -1368,8 +1452,8 @@ diff -uprN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/
 +    SDL_Surface* renderedText_;
  };
 diff -uprN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
---- a/RetroFE/Source/Menu/MenuMode.cpp	2026-04-03 13:17:25.425784469 +0800
-+++ b/RetroFE/Source/Menu/MenuMode.cpp	2026-04-10 10:25:10.131780747 +0800
+--- a/RetroFE/Source/Menu/MenuMode.cpp	2026-12-01 21:49:48
++++ b/RetroFE/Source/Menu/MenuMode.cpp	2026-12-01 21:49:48
 @@ -23,27 +23,27 @@
  #define MENU_ERROR_PRINTF(...)
  #endif //MENU_ERROR
@@ -1383,7 +1467,7 @@ diff -uprN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  #define ARROWS_PADDING              8
  
 -#define MENU_ZONE_WIDTH             SCREEN_HORIZONTAL_SIZE
-+#define MENU_ZONE_WIDTH             240
++#define MENU_ZONE_WIDTH             320
  #define MENU_ZONE_HEIGHT            SCREEN_VERTICAL_SIZE
  #define MENU_BG_SQURE_WIDTH         180
  #define MENU_BG_SQUREE_HEIGHT       140
@@ -1401,13 +1485,13 @@ diff -uprN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
 -#define MENU_PNG_BG_PATH            "/usr/games/menu_resources/zone_bg.png"
 -#define MENU_PNG_ARROW_TOP_PATH     "/usr/games/menu_resources/arrow_top.png"
 -#define MENU_PNG_ARROW_BOTTOM_PATH  "/usr/games/menu_resources/arrow_bottom.png"
-+#define MENU_PNG_BG_PATH            "/usr/share/gmenu2x/skins/240x240/Default/imgs/zone_bg.png"
-+#define MENU_PNG_ARROW_TOP_PATH     "/usr/share/gmenu2x/skins/240x240/Default/imgs/arrow_top.png"
-+#define MENU_PNG_ARROW_BOTTOM_PATH  "/usr/share/gmenu2x/skins/240x240/Default/imgs/arrow_bottom.png"
++#define MENU_PNG_BG_PATH            "/usr/share/gmenu2x/skins/320x240/Default/imgs/zone_bg.png"
++#define MENU_PNG_ARROW_TOP_PATH     "/usr/share/gmenu2x/skins/320x240/Default/imgs/arrow_top.png"
++#define MENU_PNG_ARROW_BOTTOM_PATH  "/usr/share/gmenu2x/skins/320x240/Default/imgs/arrow_bottom.png"
  
  #define GRAY_MAIN_R                 85
  #define GRAY_MAIN_G                 85
-@@ -473,8 +473,8 @@ void MenuMode::menu_screen_refresh(int m
+@@ -473,8 +473,8 @@ void MenuMode::menu_screen_refresh(int menuItem, int p
  
  	/// --------- Setup Blit Window ----------
  	SDL_Rect menu_blit_window;
@@ -1418,7 +1502,7 @@ diff -uprN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  
  	/// --------- Blit prev menu Zone going away ----------
  	menu_blit_window.y = scroll;
-@@ -485,6 +485,7 @@ void MenuMode::menu_screen_refresh(int m
+@@ -485,6 +485,7 @@ void MenuMode::menu_screen_refresh(int menuItem, int p
  
  	/// --------- Blit new menu Zone going in (only during animations) ----------
  	if(scroll>0){
@@ -1426,7 +1510,7 @@ diff -uprN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  		menu_blit_window.y = SCREEN_VERTICAL_SIZE-scroll;
  		menu_blit_window.h = SCREEN_VERTICAL_SIZE;
  		if(SDL_BlitSurface(menu_zone_surfaces[menuItem], NULL, virtual_hw_screen, &menu_blit_window)){
-@@ -511,12 +512,12 @@ void MenuMode::menu_screen_refresh(int m
+@@ -511,12 +512,12 @@ void MenuMode::menu_screen_refresh(int menuItem, int p
  
  		switch(idx_menus[menuItem]){
  		case MENU_TYPE_VOLUME:
@@ -1459,8 +1543,8 @@ diff -uprN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  							if(menu_confirmation){
  								MENU_DEBUG_PRINTF("Saving in slot %d\n", savestate_slot);
 diff -uprN a/build.sh b/build.sh
---- a/build.sh	1970-01-01 08:00:00.000000000 +0800
-+++ b/build.sh	2026-04-06 18:16:32.445548411 +0800
+--- a/build.sh	1970-01-01 08:00:00
++++ b/build.sh	2026-12-01 14:20:18
 @@ -0,0 +1,9 @@
 +#!/bin/bash
 +
