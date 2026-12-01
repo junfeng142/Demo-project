@@ -1513,9 +1513,9 @@ diff -uprN a/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo.h b/SDL2-2.30.10/src
 +
 +#endif
 +
-diff -uprN a/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo2.c b/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo2.c
---- a/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo2.c	1970-01-01 08:00:00.000000000 +0800
-+++ b/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo2.c	2026-07-05 19:22:32.873277342 +0800
+diff -uprN a/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo.cc b/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo.cc
+--- a/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo.cc	1970-01-01 08:00:00.000000000 +0800
++++ b/SDL2-2.30.10/src/video/mmiyoo/SDL_video_mmiyoo.cc	2026-07-05 19:22:32.873277342 +0800
 @@ -0,0 +1,371 @@
 +/*
 +  Customized version for Miyoo-Mini handheld.
