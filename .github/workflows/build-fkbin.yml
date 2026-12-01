@@ -42,7 +42,7 @@ jobs:
         df -hT $PWD
         git clone $REPO_URL -b $REPO_BRANCH --depth 1 $PKG_NAME
         git clone https://github.com/FunKey-Project/gmenu2x.git -b FunKey --depth 1 ${PKG_NAME}/$EXTRA_NAME_1
-        git clone https://github.com/libretro/RetroArch.git -b v1.22.2 --depth 1 ${PKG_NAME}/$EXTRA_NAME_2
+        git clone https://github.com/libretro/RetroArch.git -b v1.22.1 --depth 1 ${PKG_NAME}/$EXTRA_NAME_2
         mkdir -p $PKG_NAME/$EXTRA_NAME_3 && mkdir -p $PKG_NAME/_opk
         git clone https://github.com/FunKey-Project/RetroFE.git -b FunKey --depth 1 ${PKG_NAME}/$EXTRA_NAME_4
         ln -sf /workdir/$PKG_NAME $GITHUB_WORKSPACE/$PKG_NAME
