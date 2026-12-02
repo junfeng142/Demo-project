@@ -1,10 +1,16 @@
-diff -uprN a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launcher.cpp
 --- a/RetroFE/Source/Execute/Launcher.cpp	2026-12-01 21:49:48
-+++ b/RetroFE/Source/Execute/Launcher.cpp	2026-12-01 21:49:48
-@@ -165,6 +165,78 @@ bool Launcher::run(std::string collection, Item *colle
-     return res;
- }
- 
++++ work/RetroFE/Source/Execute/Launcher.cpp	2026-12-02 13:17:47
+@@ -158,6 +158,78 @@ bool Launcher::run(std::string collection, Item *colle
+     }
+     else{
+         for(int i=0; i<=12; i++){
++            Utils::termfix(i);
++        }
++    }
++
++    return res;
++}
++
 +/* Launch the configured launcher directly for a collection that has no
 + * list.path.  No ROM item is selected, so all item variables stay empty. */
 +bool Launcher::runCollection(std::string collection)
@@ -70,19 +76,11 @@ diff -uprN a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launch
 +    {
 +        for(int i=0; i<=12; i++)
 +        {
-+            Utils::termfix(i);
-+        }
-+    }
-+
-+    return res;
-+}
-+
- std::string Launcher::replaceVariables(std::string str,
-                                        std::string itemFilePath,
-                                        std::string itemName,
-diff -uprN a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher.h
+             Utils::termfix(i);
+         }
+     }
 --- a/RetroFE/Source/Execute/Launcher.h	2026-12-01 21:49:48
-+++ b/RetroFE/Source/Execute/Launcher.h	2026-12-01 21:49:48
++++ work/RetroFE/Source/Execute/Launcher.h	2026-12-02 13:17:47
 @@ -26,6 +26,7 @@ class Launcher (public)
  public:
      Launcher(Configuration &c);
@@ -91,9 +89,8 @@ diff -uprN a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher
  
  private:
      std::string replaceString(
-diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp
 --- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-01 21:49:48
-+++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-01 21:49:48
++++ work/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-02 13:17:47
 @@ -27,7 +27,6 @@
  #include <iostream>
  #include <algorithm>
@@ -308,18 +305,8 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -
 -    config_.getProperty( "currentCollection", currentCollection_ );
 -
-+    Item *selectedItem = NULL;
-+    if (previousItem) {
-+        selectedItem = page.getPreviousSelectedItem(displayOffset_);
-+    } else {
-+        selectedItem = page.getSelectedItem(displayOffset_);
-+    }
-+    if (!selectedItem) return;
-+    
-+    config_.getProperty("currentCollection", currentCollection_);
-+    
-     // build clone list
-     std::vector<std::string> names;
+-    // build clone list
+-    std::vector<std::string> names;
 -
 -    names.push_back( selectedItem->name );
 -    names.push_back( selectedItem->fullTitle );
@@ -327,14 +314,26 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -    if (selectedItem->cloneof.length( ) > 0)
 -    {
 -        names.push_back( selectedItem->cloneof );
++    Item *selectedItem = NULL;
++    if (previousItem) {
++        selectedItem = page.getPreviousSelectedItem(displayOffset_);
++    } else {
++        selectedItem = page.getSelectedItem(displayOffset_);
+     }
+-
++    if (!selectedItem) return;
++    
++    config_.getProperty("currentCollection", currentCollection_);
++    
++    // build clone list
++    std::vector<std::string> names;
 +    
 +    names.push_back(selectedItem->name);
 +    names.push_back(selectedItem->fullTitle);
 +    
 +    if (selectedItem->cloneof.length() > 0) {
 +        names.push_back(selectedItem->cloneof);
-     }
--
++    }
 +    
      // Check for corresponding .txt files
 -    for (unsigned int n = 0; n < names.size( ) && text_.empty( ); ++n)
@@ -996,33 +995,7 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -            if (currentPosition_ < 0)
 -            {
 -                rect.x -= static_cast<int>( currentPosition_ );
-+        srcRect.h = renderedHeight_;
-+        
-+        // 计算目标矩形
-+        SDL_Rect destRect;
-+        destRect.w = static_cast<int>(srcRect.w * scaleX_);
-+        destRect.h = static_cast<int>(srcRect.h * scaleY_);
-+        destRect.x = static_cast<int>(xOrigin) - destRect.w / 2;
-+        destRect.y = static_cast<int>(yOrigin) + destRect.h / 2;
-+        
-+        // 渲染
-+        SDL::renderCopy(renderedText_, baseViewInfo.Alpha, &srcRect, &destRect, baseViewInfo);
-+        
-+        // 滚动位置更新
-+        if (needScrolling_) {
-+            float textEnd = textWidth - currentPosition_;
-+            
-+            // 重置滚动位置
-+            if (scrollForward_ && waitStartTime_ <= 0 && textEnd <= imageMaxWidth) {
-+                waitEndTime_ = endTime_;
-+                scrollForward_ = false;
-+                needRender_ = true;
-+            } else if (!scrollForward_ && waitEndTime_ <= 0 && currentPosition_ <= -startPosition_ * scaleX_) {
-+                waitStartTime_ = startTime_;
-+                currentPosition_ = -startPosition_ * scaleX_;
-+                scrollForward_ = true;
-+                needRender_ = true;
-             }
+-            }
 -
 -            for (unsigned int l = 0; l < text_.size( ); ++l)
 -            {
@@ -1141,7 +1114,33 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 -		  scrollForward_ = true;
 -		  needRender_ = true;
 -		}
--            }
++        srcRect.h = renderedHeight_;
++        
++        // 计算目标矩形
++        SDL_Rect destRect;
++        destRect.w = static_cast<int>(srcRect.w * scaleX_);
++        destRect.h = static_cast<int>(srcRect.h * scaleY_);
++        destRect.x = static_cast<int>(xOrigin) - destRect.w / 2;
++        destRect.y = static_cast<int>(yOrigin) + destRect.h / 2;
++        
++        // 渲染
++        SDL::renderCopy(renderedText_, baseViewInfo.Alpha, &srcRect, &destRect, baseViewInfo);
++        
++        // 滚动位置更新
++        if (needScrolling_) {
++            float textEnd = textWidth - currentPosition_;
++            
++            // 重置滚动位置
++            if (scrollForward_ && waitStartTime_ <= 0 && textEnd <= imageMaxWidth) {
++                waitEndTime_ = endTime_;
++                scrollForward_ = false;
++                needRender_ = true;
++            } else if (!scrollForward_ && waitEndTime_ <= 0 && currentPosition_ <= -startPosition_ * scaleX_) {
++                waitStartTime_ = startTime_;
++                currentPosition_ = -startPosition_ * scaleX_;
++                scrollForward_ = true;
++                needRender_ = true;
+             }
          }
 -        else if (direction_ == "vertical")
 -        {
@@ -1408,9 +1407,8 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Ret
 +    
      return false;
  }
-diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h
 --- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-01 21:49:48
-+++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-01 21:49:48
++++ work/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-02 13:17:47
 @@ -38,6 +38,7 @@ class ReloadableScrollingText : public Component (priv
      void reloadTexture( );
      void reloadTexture( bool previousItem );
@@ -1428,32 +1426,160 @@ diff -uprN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/Retro
 +    int                      renderedWidth_;  // 渲染宽度
 +    int                      renderedHeight_; // 渲染高度
  };
-diff -uprN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source/Graphics/Component/ScrollingList.cpp
---- a/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-01 21:49:48
-+++ b/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-01 21:49:48
-@@ -734,7 +734,7 @@ bool ScrollingList::allocateTexture( unsigned int inde
+--- a/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-02 12:39:58
++++ work/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-02 13:16:18
+@@ -23,6 +23,7 @@
+ #include "../Animate/TweenTypes.h"
+ #include "../Font.h"
+ #include "ImageBuilder.h"
++#include "Image.h"
+ #include "VideoBuilder.h"
+ #include "VideoComponent.h"
+ #include "ReloadableMedia.h"
+@@ -72,6 +73,9 @@ ScrollingList::ScrollingList( Configuration &c,
+     , imageType_( imageType )
+     , ditheringAuthorized_( dithering )
+     , items_( NULL )
++    , selectionHighlight_( NULL )
++    , highlightWidth_( -1 )
++    , highlightHeight_( -1 )
+ {
+ }
+ 
+@@ -94,6 +98,9 @@ ScrollingList::ScrollingList( const ScrollingList &cop
+     , layoutKey_( copy.layoutKey_ )
+     , imageType_( copy.imageType_ )
+     , items_( NULL )
++    , selectionHighlight_( NULL )
++    , highlightWidth_( -1 )
++    , highlightHeight_( -1 )
+ {
+     scrollPoints_ = NULL;
+     tweenPoints_  = NULL;
+@@ -106,6 +113,12 @@ ScrollingList::~ScrollingList( )
+ ScrollingList::~ScrollingList( )
+ {
+     destroyItems( );
++
++    if ( selectionHighlight_ )
++    {
++        delete selectionHighlight_;
++        selectionHighlight_ = NULL;
++    }
+ }
+ 
+ 
+@@ -734,7 +747,19 @@ bool ScrollingList::allocateTexture( unsigned int inde
  
      if ( !t )
      {
 -        t = new Text(item->title, page, fontInst_, scaleX_, scaleY_ );
-+        t = new Component(page);
++        /* Only text-oriented lists fall back to a game-title text item.
++         * Artwork lists keep the empty component so a theme rendering its
++         * own titles (via reloadableText) does not draw the name twice. */
++        if ( typeLC == "title" )
++        {
++            Text *titleText = new Text(item->title, page, fontInst_, scaleX_, scaleY_ );
++            titleText->setListMode( true );
++            t = titleText;
++        }
++        else
++        {
++            t = new Component(page);
++        }
      }
  
      if ( t )
-diff -uprN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/Component/Text.h
+@@ -762,6 +787,14 @@ void ScrollingList::draw(  )
+ {
+     //todo: Poor design implementation.
+     // caller should instead call ScrollingList::Draw( unsigned int layer )
++}
++
++
++void ScrollingList::setSelectionHighlight( Image *highlight, float width, float height )
++{
++    selectionHighlight_ = highlight;
++    highlightWidth_  = width;
++    highlightHeight_ = height;
+ }
+ 
+ 
+@@ -770,6 +803,27 @@ void ScrollingList::draw( unsigned int layer )
+ 
+     if ( components_.size(  ) == 0 ) return;
+ 
++    /* Draw the selection highlight at the live position of the selected
++     * component. During a carousel scroll that component tweens in from the
++     * neighbouring slot, so the highlight follows the text as it slides. */
++    if ( selectionHighlight_ && selectedOffsetIndex_ < components_.size(  ) )
++    {
++        Component *sel = components_.at( selectedOffsetIndex_ );
++        if ( sel && sel->baseViewInfo.Layer == layer )
++        {
++            ViewInfo vi = sel->baseViewInfo;
++            /* Keep the box on the left edge of the menu; only its vertical
++             * position follows the selected item as the carousel slides. */
++            vi.X       = baseViewInfo.X;
++            vi.XOrigin = baseViewInfo.XOrigin;
++            vi.XOffset = baseViewInfo.XOffset;
++            if ( highlightWidth_ > 0 )  vi.Width  = highlightWidth_;
++            if ( highlightHeight_ > 0 ) vi.Height = highlightHeight_;
++            selectionHighlight_->baseViewInfo = vi;
++            selectionHighlight_->draw(  );
++        }
++    }
++
+     for ( unsigned int i = 0; i < components_.size(  ); ++i )
+     {
+         Component *c = components_.at( i );
+--- a/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-02 12:36:47
++++ work/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-02 13:17:47
+@@ -27,6 +27,7 @@ class Font;
+ 
+ class Configuration;
+ class Font;
++class Image;
+ 
+ class ScrollingList : public Component
+ {
+@@ -93,6 +94,7 @@ class ScrollingList : public Component (public)
+     bool horizontalScroll;
+     void deallocateSpritePoints( );
+     void allocateSpritePoints( );
++    void setSelectionHighlight( Image *highlight, float width, float height );
+     void resetScrollPeriod( );
+     void updateScrollPeriod( );
+     void scroll( bool forward );
+@@ -130,4 +132,8 @@ class ScrollingList : public Component (public)
+     std::vector<Item *>     *items_;
+     std::vector<Component *> components_;
+ 
++    Image  *selectionHighlight_;
++    float   highlightWidth_;
++    float   highlightHeight_;
++
+ };
 --- a/RetroFE/Source/Graphics/Component/Text.h	2026-12-01 21:49:48
-+++ b/RetroFE/Source/Graphics/Component/Text.h	2026-12-01 21:49:48
-@@ -43,4 +43,7 @@ class Text : public Component (private)
++++ work/RetroFE/Source/Graphics/Component/Text.h	2026-12-02 13:15:55
+@@ -37,10 +37,15 @@ class Text : public Component (public)
+     void     deInitializeFonts( );
+     void     initializeFonts( );
+     void     draw( );
++    void     setListMode( bool mode );
+ 
+ private:
+     std::string textData_;
      Font       *fontInst_;
      float       scaleX_;
      float       scaleY_;
-+    
++    bool        listMode_;
++
 +    void renderTextToSurface();
 +    SDL_Surface* renderedText_;
  };
-diff -uprN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
 --- a/RetroFE/Source/Menu/MenuMode.cpp	2026-12-01 21:49:48
-+++ b/RetroFE/Source/Menu/MenuMode.cpp	2026-12-01 21:49:48
++++ work/RetroFE/Source/Menu/MenuMode.cpp	2026-12-02 13:17:47
 @@ -23,27 +23,27 @@
  #define MENU_ERROR_PRINTF(...)
  #endif //MENU_ERROR
@@ -1542,9 +1668,8 @@ diff -uprN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  						if(idx_menus[menuItem] == MENU_TYPE_SAVE){
  							if(menu_confirmation){
  								MENU_DEBUG_PRINTF("Saving in slot %d\n", savestate_slot);
-diff -uprN a/build.sh b/build.sh
 --- a/build.sh	1970-01-01 08:00:00
-+++ b/build.sh	2026-12-01 14:20:18
++++ work/build.sh	2026-12-02 13:17:47
 @@ -0,0 +1,9 @@
 +#!/bin/bash
 +

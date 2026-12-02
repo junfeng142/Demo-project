@@ -713,7 +713,7 @@ void RetroFE::run( )
                     }
                 }
             }
-        
+
             currentPage_->exitMenu( );
             state = RETROFE_NEXT_PAGE_MENU_EXIT;
             break;
