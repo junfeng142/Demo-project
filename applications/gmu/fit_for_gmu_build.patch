@@ -1,10 +1,12 @@
 diff -uprN a/Makefile b/Makefile
---- a/Makefile	2026-04-19 13:45:08.218644767 +0800
-+++ b/Makefile	2026-04-19 13:47:53.358644974 +0800
-@@ -37,6 +37,11 @@ LIBS_SDLFE+=-lSDL_gfx
+--- a/Makefile	2026-12-11 19:25:23
++++ b/Makefile	2026-12-11 19:26:09
+@@ -37,6 +37,13 @@ endif
  else
  CFLAGS+=-DSDLFE_WITHOUT_SDL_GFX=1
  endif
++# SDL_ttf is used as a fallback font renderer for characters that are not
++# available in the bitmap fonts (Chinese, Japanese, Korean, ...)
 +ifneq ($(SDLFE_WITHOUT_SDL_TTF),1)
 +LIBS_SDLFE+=-lSDL_ttf
 +else
@@ -14,8 +16,8 @@ diff -uprN a/Makefile b/Makefile
  OBJECTFILES=core.o ringbuffer.o util.o dir.o trackinfo.o playlist.o wejconfig.o m3u.o pls.o audio.o charset.o fileplayer.o decloader.o feloader.o eventqueue.o debug.o reader.o hw_$(TARGET).o fmath.o id3.o metadatareader.o dirparser.o gmuerror.o pthread_helper.o
  ifeq ($(GMU_MEDIALIB),1)
 diff -uprN a/build.sh b/build.sh
---- a/build.sh	1970-01-01 08:00:00.000000000 +0800
-+++ b/build.sh	2026-04-20 10:57:57.614242812 +0800
+--- a/build.sh	1970-01-01 08:00:00
++++ b/build.sh	2026-12-11 19:32:59
 @@ -0,0 +1,9 @@
 +#!/bin/bash
 +
@@ -25,135 +27,414 @@ diff -uprN a/build.sh b/build.sh
 +./configure --target-device miyoo --disable notify-frontend --disable web-frontend --disable log-frontend
 +make clean
 +make
-+cp -r frontends/ decoders/ _opk/
-diff -uprN a/src/frontends/sdl/playerdisplay.c b/src/frontends/sdl/playerdisplay.c
---- a/src/frontends/sdl/playerdisplay.c	2026-04-19 20:18:16.729824942 +0800
-+++ b/src/frontends/sdl/playerdisplay.c	2026-04-19 21:36:09.159781197 +0800
-@@ -183,11 +183,33 @@ void player_display_draw(TextRenderer *t
- 			UCodePoint *to_draw = lcd_text_cp;
- 			if (display_message_pos < 0 && !notice_time_left)
- 				to_draw -= display_message_pos;
--			textrenderer_draw_string_codepoints(&skin.font_display, to_draw,
--												str_max_visible_len,
--												buffer, 
--												skin.title_scroller_offset_x1,
--												skin.title_scroller_offset_y);
-+			/* 新增：将 codepoints 转换为 UTF-8 字符串，以便 TTF 字体正确渲染中文 */
-+            char utf8_buffer[MAX_LENGTH+1];
-+            int utf8_pos = 0;
-+            int cp_pos = 0;
-+            
-+            while (cp_pos < str_max_visible_len && to_draw[cp_pos] && utf8_pos < MAX_LENGTH - 4) {
-+                UCodePoint cp = to_draw[cp_pos];
-+                if (cp < 0x80) {
-+                    utf8_buffer[utf8_pos++] = (char)cp;
-+                } else if (cp < 0x800) {
-+                    utf8_buffer[utf8_pos++] = 0xC0 | (cp >> 6);
-+                    utf8_buffer[utf8_pos++] = 0x80 | (cp & 0x3F);
-+                } else if (cp < 0x10000) {
-+                    utf8_buffer[utf8_pos++] = 0xE0 | (cp >> 12);
-+                    utf8_buffer[utf8_pos++] = 0x80 | ((cp >> 6) & 0x3F);
-+                    utf8_buffer[utf8_pos++] = 0x80 | (cp & 0x3F);
-+                } else {
-+                    utf8_buffer[utf8_pos++] = '?';
-+                }
-+                cp_pos++;
-+            }
-+            utf8_buffer[utf8_pos] = '\0';
-+            
-+            /* 使用 draw_string 而不是 draw_string_codepoints */
-+            textrenderer_draw_string(&skin.font_display, utf8_buffer, buffer,
-+                                     skin.title_scroller_offset_x1,
-+                                     skin.title_scroller_offset_y);
- 			free(lcd_text_cp);
++mv frontends/sdl.so _opk/frontends/
+diff -uprN a/src/frontends/sdl/filebrowser.c b/src/frontends/sdl/filebrowser.c
+--- a/src/frontends/sdl/filebrowser.c	2026-12-11 19:30:31
++++ b/src/frontends/sdl/filebrowser.c	2026-12-11 20:19:26
+@@ -192,8 +192,8 @@ void file_browser_draw(FileBrowser *fb, SDL_Surface *s
+ 		font_inverted = (i == fb->selection ? &fb->skin->font1 : &fb->skin->font2);
+ 		textrenderer_draw_string(font, buf, sdl_target, 
+ 		                         gmu_widget_get_pos_x(&fb->skin->lv, 1), 
+-		                         gmu_widget_get_pos_y(&fb->skin->lv, 1) + 1
+-		                         + (i-fb->offset)*(fb->skin->font2_char_height+1));
++		                         gmu_widget_get_pos_y(&fb->skin->lv, 1) + 1 + SKIN_LIST_TEXT_DY(fb->skin)
++		                         + (i-fb->offset) * SKIN_LIST_ROW_HEIGHT(fb->skin));
+ 
+ 		snprintf(buf, FB_MAXIMUM_STR_LENGTH, "%s", dir_get_filename(fb->dir, i));
+ 		if (fb->charset != UTF_8) {
+@@ -203,15 +203,15 @@ void file_browser_draw(FileBrowser *fb, SDL_Surface *s
+ 			bufptr = buf;
  		}
- 		if (notice_time_left) notice_time_left--;
+ 
+-		line_length = strlen(bufptr);
++		line_length = textrenderer_get_string_length(bufptr);
+ 		if (line_length > fb->longest_line_so_far)
+ 			fb->longest_line_so_far = line_length;
+ 
+ 		textrenderer_draw_string_with_highlight(font, font_inverted, bufptr, fb->horiz_offset, sdl_target, 
+ 		                                        gmu_widget_get_pos_x(&fb->skin->lv, 1)
+ 		                                        + fb->skin->font1_char_width * 7,
+-		                                        gmu_widget_get_pos_y(&fb->skin->lv, 1)+ 1
+-		                                        + (i-fb->offset) * (fb->skin->font2_char_height + 1),
++		                                        gmu_widget_get_pos_y(&fb->skin->lv, 1) + 1 + SKIN_LIST_TEXT_DY(fb->skin)
++		                                        + (i-fb->offset) * SKIN_LIST_ROW_HEIGHT(fb->skin),
+ 		                                        cpl-6, RENDER_ARROW);
+ 		if (i == fb->selection) selected_entry_drawn = 1;
+ 	}
+diff -uprN a/src/frontends/sdl/plbrowser.c b/src/frontends/sdl/plbrowser.c
+--- a/src/frontends/sdl/plbrowser.c	2026-12-11 19:30:31
++++ b/src/frontends/sdl/plbrowser.c	2026-12-11 20:19:26
+@@ -140,7 +140,9 @@ void pl_browser_draw(PlaylistBrowser *pb, SDL_Surface 
+ 		char          c = (gmu_core_playlist_get_played(pl_entry) ? 'o' : ' ');
+ 		char         *entry_name = gmu_core_playlist_get_entry_name(pl_entry);
+ 		char         *format = "%c%3d";
+-		int           line_length = strlen(entry_name);
++		/* 按显示列数统计（一个汉字两列），否则 UTF-8 标题会把最长行算得过大，
++		 * 横向滚动时会滚进一片空白 */
++		int           line_length = textrenderer_get_string_length(entry_name);
+ 		const TextRenderer *font, *font_inverted;
+ 
+ 		if (line_length > pb->longest_line_so_far)
+@@ -163,13 +165,13 @@ void pl_browser_draw(PlaylistBrowser *pb, SDL_Surface 
+ 
+ 		if (i == pb->selection) selected_entry_drawn = 1;
+ 		textrenderer_draw_string(font, buf, sdl_target, gmu_widget_get_pos_x(&pb->skin->lv, 1),
+-		                         gmu_widget_get_pos_y(&pb->skin->lv, 1) + 1
+-		                         + (i-pb->offset) * (pb->skin->font2_char_height + 1));
++		                         gmu_widget_get_pos_y(&pb->skin->lv, 1) + 1 + SKIN_LIST_TEXT_DY(pb->skin)
++		                         + (i-pb->offset) * SKIN_LIST_ROW_HEIGHT(pb->skin));
+ 		textrenderer_draw_string_with_highlight(font, font_inverted, entry_name, pb->horiz_offset, sdl_target, 
+ 		                                        gmu_widget_get_pos_x(&pb->skin->lv, 1)
+ 		                                        + pb->skin->font1_char_width * 7,
+-		                                        gmu_widget_get_pos_y(&pb->skin->lv, 1) + 1
+-		                                        + (i-pb->offset)*(pb->skin->font2_char_height+1),
++		                                        gmu_widget_get_pos_y(&pb->skin->lv, 1) + 1 + SKIN_LIST_TEXT_DY(pb->skin)
++		                                        + (i-pb->offset) * SKIN_LIST_ROW_HEIGHT(pb->skin),
+ 		skin_textarea_get_characters_per_line(pb->skin)-6, RENDER_ARROW);
+ 		pl_entry = gmu_core_playlist_get_next(pl_entry);
+ 	}
 diff -uprN a/src/frontends/sdl/skin.c b/src/frontends/sdl/skin.c
---- a/src/frontends/sdl/skin.c	2026-04-19 12:34:57.298639501 +0800
-+++ b/src/frontends/sdl/skin.c	2026-04-19 21:44:16.769776631 +0800
-@@ -198,6 +198,30 @@ static int skin_config_load(Skin *skin,
+--- a/src/frontends/sdl/skin.c	2026-12-11 19:30:31
++++ b/src/frontends/sdl/skin.c	2026-12-11 20:05:39
+@@ -198,10 +198,56 @@ static int skin_config_load(Skin *skin, const char *sk
  					wdprintf(V_DEBUG, "skin", "Loading %s\n", tmp);
  					c = textrenderer_init(&skin->font2, tmp,
  					                      skin->font2_char_width, skin->font2_char_height);
-+					                      
-+#ifndef SDLFE_WITHOUT_SDL_TTF
-+            	{
-+            		char ttf_path[PATH_LEN_MAX];
-+            		SDL_Color white = {255, 255, 255, 0};
-+            		SDL_Color green = {0, 200, 0, 0};
-+            		
-+            		/* 使用系统字体路径 */
-+            		snprintf(ttf_path, PATH_LEN_MAX, "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf");
-+            		
-+            		SDL_Color orange = {0xff, 0x94, 0x3e, 0};
-+            		/* 为 font_display 加载TTF */
-+            		textrenderer_init_ttf(&skin->font_display, ttf_path, 
-+            		                      skin->font_display_char_height, orange);
-+            		/* 为 font1 加载TTF */
-+            		textrenderer_init_ttf(&skin->font1, ttf_path, 
-+            		                      skin->font1_char_height, white);
-+            		/* 为 font2 加载TTF */
-+            		textrenderer_init_ttf(&skin->font2, ttf_path, 
-+            		                      skin->font2_char_height, orange);
-+            		
-+            		wdprintf(V_INFO, "skin", "TTF fallback fonts loaded for Chinese characters\n");
-+            	}
+-					if (a && b && c)
+-						wdprintf(V_INFO, "skin", "skin: Skin data loaded successfully.\n");
+-					else
++					if (a && b && c) {
++#if !defined(SDLFE_WITHOUT_SDL_TTF)
++					/* 位图字体里没有汉字，这里额外挂一套 TTF 字体作为后备，
++					 * 只在遇到位图字体没有的字符时才用它绘制 */
++					{
++						static const char *ttf_files[] = {
++							"/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
++							"/usr/share/fonts/truetype/droid/DroidSansFallback.ttf",
++							"/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
++							"/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
++							"/usr/share/fonts/ttf/wqy-zenhei.ttc",
++							"/usr/share/fonts/truetype/arphic/uming.ttc",
++							"/mnt/fonts/DroidSansFallbackFull.ttf",
++							NULL
++						};
++						const char *ttf_file = NULL;
++						SDL_Color   white  = {255, 255, 255, 0};
++						SDL_Color   orange = {0xff, 0x94, 0x3e, 0};
++						int         i;
++
++						for (i = 0; ttf_files[i]; i++) {
++							FILE *f = fopen(ttf_files[i], "r");
++							if (f) {
++								fclose(f);
++								ttf_file = ttf_files[i];
++								break;
++							}
++						}
++						if (ttf_file) {
++							/* 显示区只有一行标题，汉字比格高 1px 就够；
++							   列表的汉字吃满行距，比英文大一档 */
++							textrenderer_init_ttf(&skin->font_display, ttf_file,
++							                      skin->font_display_char_height,
++							                      skin->font_display_char_height + 1, orange);
++							textrenderer_init_ttf(&skin->font1, ttf_file,
++							                      skin->font1_char_height,
++							                      SKIN_LIST_ROW_HEIGHT(skin), white);
++							textrenderer_init_ttf(&skin->font2, ttf_file,
++							                      skin->font2_char_height,
++							                      SKIN_LIST_ROW_HEIGHT(skin), orange);
++							wdprintf(V_INFO, "skin", "TTF fallback font: %s\n", ttf_file);
++						} else {
++							wdprintf(V_ERROR, "skin", "No TTF font for CJK characters found.\n");
++						}
++					}
 +#endif
- 					if (a && b && c)
- 						wdprintf(V_INFO, "skin", "skin: Skin data loaded successfully.\n");
- 					else
++							wdprintf(V_INFO, "skin", "skin: Skin data loaded successfully.\n");
++					} else {
+ 						result = 0;
++					}
+ 				}
+ 				break;
+ 			default:
+@@ -354,7 +400,7 @@ int skin_textarea_get_number_of_lines(const Skin *skin
+ 
+ int skin_textarea_get_number_of_lines(const Skin *skin)
+ {
+-	return gmu_widget_get_height(&skin->lv, 1) / (skin->font2_char_height+1);
++	return gmu_widget_get_height(&skin->lv, 1) / SKIN_LIST_ROW_HEIGHT(skin);
+ }
+ 
+ int skin_textarea_get_characters_per_line(const Skin *skin)
+diff -uprN a/src/frontends/sdl/skin.h b/src/frontends/sdl/skin.h
+--- a/src/frontends/sdl/skin.h	2026-12-11 19:30:31
++++ b/src/frontends/sdl/skin.h	2026-12-11 20:27:56
+@@ -91,6 +91,17 @@ void skin_update_bg(const Skin *skin, SDL_Surface *dis
+ void skin_draw_footer_bg(Skin *skin, SDL_Surface *buffer);
+ void skin_update_bg(const Skin *skin, SDL_Surface *display, SDL_Surface *buffer);
+ 
++/* 列表行距（像素）：位图字高 + 3。
++ * 多出来的这 3px 用来把汉字放大一档（汉字吃满行高，比英文略大），
++ * 绘制位置和每屏行数都必须用同一个值，否则最后一行会跑出列表区。 */
++#define SKIN_LIST_ROW_HEIGHT(skin) ((skin)->font2_char_height + 3)
++
++/* 位图英文在行内的下沉量：行距比字高多出来的部分平分，再往下 1px 做视觉居中。
++ * 英文只有 7px 高，不沉下去会贴在行顶；平分之后仍然偏高一点，
++ * 所以再补 1px，让英文的底线跟汉字的下沿落在同一条线上。
++ * 这个算法必须和 textrenderer.c 里的 ascii_dy 保持一致。 */
++#define SKIN_LIST_TEXT_DY(skin) (((SKIN_LIST_ROW_HEIGHT(skin) - (skin)->font2_char_height) + 1) / 2 + 1)
++
+ int  skin_textarea_get_number_of_lines(const Skin *skin);
+ int  skin_textarea_get_characters_per_line(const Skin *skin);
+ void skin_draw_header_text(const Skin *skin, const char *text, SDL_Surface *target);
 diff -uprN a/src/frontends/sdl/textrenderer.c b/src/frontends/sdl/textrenderer.c
---- a/src/frontends/sdl/textrenderer.c	2026-04-19 12:34:57.298639501 +0800
-+++ b/src/frontends/sdl/textrenderer.c	2026-04-20 09:15:08.884276280 +0800
-@@ -17,14 +17,22 @@
+--- a/src/frontends/sdl/textrenderer.c	2026-12-11 19:30:31
++++ b/src/frontends/sdl/textrenderer.c	2026-12-11 20:27:56
+@@ -13,18 +13,102 @@
+  * the License. See the file COPYING in the Gmu's main directory
+  * for details.
+  */
++#include <stdlib.h>
+ #include <string.h>
  #include "textrenderer.h"
  #include "SDL.h"
  #include "SDL_image.h"
-+#ifndef SDLFE_WITHOUT_SDL_TTF
-+#include <SDL/SDL_ttf.h>
-+#endif
  #include "charset.h"
 +#include "debug.h"
  
++/* 判断一个码点是否为“全角”字符（汉字、假名、谚文、全角符号等）。
++ * 位图字体里没有这些字形，必须用 TTF 字体绘制，而且要占两个字符的宽度，
++ * 否则相邻的汉字会挤在一起、互相盖住。 */
++static int textrenderer_char_is_wide(UCodePoint ch)
++{
++	if (ch < 0x1100) return 0;
++	return (ch <= 0x115F ||                    /* 谚文字母 */
++	        ch == 0x2329 || ch == 0x232A ||
++	        (ch >= 0x2E80 && ch <= 0x303E) ||  /* 中日韩部首、符号和标点 */
++	        (ch >= 0x3041 && ch <= 0x33FF) ||  /* 假名、注音、兼容字符 */
++	        (ch >= 0x3400 && ch <= 0x4DBF) ||  /* 中日韩扩展 A */
++	        (ch >= 0x4E00 && ch <= 0x9FFF) ||  /* 中日韩统一表意文字（基本区） */
++	        (ch >= 0xA000 && ch <= 0xA4CF) ||  /* 彝文 */
++	        (ch >= 0xAC00 && ch <= 0xD7A3) ||  /* 谚文音节 */
++	        (ch >= 0xF900 && ch <= 0xFAFF) ||  /* 中日韩兼容表意文字 */
++	        (ch >= 0xFE10 && ch <= 0xFE19) ||
++	        (ch >= 0xFE30 && ch <= 0xFE6F) ||
++	        (ch >= 0xFF00 && ch <= 0xFF60) ||  /* 全角 ASCII */
++	        (ch >= 0xFFE0 && ch <= 0xFFE6) ||
++	        (ch >= 0x20000 && ch <= 0x3FFFD)); /* 扩展 B 及以后的汉字 */
++}
++
++/* 把码点编码成 UTF-8，返回字节数，无法编码返回 0 */
++static int textrenderer_cp_to_utf8(UCodePoint ch, char *out)
++{
++	if (ch < 0x80) {
++		out[0] = (char)ch;
++		return 1;
++	} else if (ch < 0x800) {
++		out[0] = (char)(0xC0 | (ch >> 6));
++		out[1] = (char)(0x80 | (ch & 0x3F));
++		return 2;
++	} else if (ch < 0x10000) {
++		out[0] = (char)(0xE0 | (ch >> 12));
++		out[1] = (char)(0x80 | ((ch >> 6) & 0x3F));
++		out[2] = (char)(0x80 | (ch & 0x3F));
++		return 3;
++	} else if (ch < 0x200000) {
++		out[0] = (char)(0xF0 | (ch >> 18));
++		out[1] = (char)(0x80 | ((ch >> 12) & 0x3F));
++		out[2] = (char)(0x80 | ((ch >> 6) & 0x3F));
++		out[3] = (char)(0x80 | (ch & 0x3F));
++		return 4;
++	}
++	return 0;
++}
++
++/* 返回 s 处一个 UTF-8 字符占用的字节数，非法字节按 1 处理 */
++static int textrenderer_utf8_seq_len(const char *s)
++{
++	const unsigned char *p = (const unsigned char *)s;
++
++	if (p[0] < 0x80) return 1;
++	if ((p[0] & 0xE0) == 0xC0) return 2;
++	if ((p[0] & 0xF0) == 0xE0) return 3;
++	if ((p[0] & 0xF8) == 0xF0) return 4;
++	return 1;
++}
++
++/* 从 s 处解出一个码点，返回占用的字节数 */
++static int textrenderer_utf8_decode(const char *s, UCodePoint *ch)
++{
++	const unsigned char *p = (const unsigned char *)s;
++	int                  len = textrenderer_utf8_seq_len(s);
++	int                  i;
++	UCodePoint           c;
++
++	if (len == 1) {
++		*ch = p[0];
++		return 1;
++	}
++	c = (UCodePoint)(p[0] & (0xFF >> (len + 1)));
++	for (i = 1; i < len; i++)
++		c = (c << 6) | (UCodePoint)(p[i] & 0x3F);
++	*ch = c;
++	return len;
++}
++
  int textrenderer_init(TextRenderer *tr, char *chars_file, int chwidth, int chheight)
  {
--	int          result = 0;
-+	int result = 0;
+ 	int          result = 0;
  	SDL_Surface *tmp = IMG_Load(chars_file);
  
  	tr->chars = NULL;
-+#ifndef SDLFE_WITHOUT_SDL_TTF
-+	tr->ttf_font = NULL;
++#if !defined(SDLFE_WITHOUT_SDL_TTF)
++	tr->ttf_font    = NULL;
++	tr->line_height = 0;
 +#endif
-+	
  	if (tmp) {
  		if ((tr->chars = SDL_DisplayFormatAlpha(tmp))) {
  			tr->chwidth  = chwidth;
-@@ -36,16 +44,80 @@ int textrenderer_init(TextRenderer *tr,
+@@ -36,39 +120,208 @@ int textrenderer_init(TextRenderer *tr, char *chars_fi
  	return result;
  }
  
-+#ifndef SDLFE_WITHOUT_SDL_TTF
-+int textrenderer_init_ttf(TextRenderer *tr, const char *ttf_file, int fontsize_points, SDL_Color ttf_color)
++#if !defined(SDLFE_WITHOUT_SDL_TTF)
++
++/* TTF_SizeUTF8 返回的高度是“行高”（字身加上下留白），比字身大不少；
++ * 直接拿格子高度去卡行高，等于让汉字比格子小一整圈。
++ * 所以这里真渲染一次，量出墨迹的真实像素尺寸再定字号。 */
++static int textrenderer_ttf_ink_size(const char *ttf_file, int size, int *ink_w, int *ink_h)
++{
++	TTF_Font    *font;
++	SDL_Surface *surface;
++	SDL_Color    white = {255, 255, 255, 0};
++
++	font = TTF_OpenFont(ttf_file, size);
++	if (!font) return 0;
++	surface = TTF_RenderUTF8_Solid(font, "国", white);
++	TTF_CloseFont(font);
++	if (!surface) return 0;
++
++	*ink_w = surface->w;
++	*ink_h = surface->h;
++	SDL_FreeSurface(surface);
++	return 1;
++}
++
++/* 找一个让汉字字身正好塞满格子的字号：
++ * 先从提示字号往下退到能放下，再一档档往上加，直到放不下为止。 */
++static int textrenderer_ttf_fit_size(const char *ttf_file, int max_width, int max_height, int hint)
++{
++	int size, w = 0, h = 0, best = 0;
++
++	if (hint < 4) hint = 4;
++	if (max_height < 4) max_height = 4;
++	if (max_width < 4) max_width = 4;
++
++	for (size = hint; size >= 4; size--) {
++		if (!textrenderer_ttf_ink_size(ttf_file, size, &w, &h)) return 0;
++		if (w <= max_width && h <= max_height) {
++			best = size;
++			break;
++		}
++	}
++	if (best == 0) return 0;
++
++	while (size < hint + 8) {
++		if (!textrenderer_ttf_ink_size(ttf_file, size + 1, &w, &h)) break;
++		if (w > max_width || h > max_height) break;
++		size++;
++		best = size;
++	}
++	return best;
++}
++
++/* 汉字本身是方的：占两格宽（12px）但只有 10px 宽的字身，
++ * 每个字往前收 1px，字与字之间就只剩 1px 空隙，跟英文的空隙一致。 */
++#define TTF_CJK_TIGHTEN 1
++
++/* 汉字比位图英文大一档：具体能有多高由调用者决定（列表行距、显示区高度），
++ * 这样汉字能吃满行高、看着不虚，又不会压到下一行。 */
++int textrenderer_init_ttf(TextRenderer *tr, const char *ttf_file, int fontsize,
++                          int max_cjk_height, SDL_Color ttf_color)
 +{
 +	int result = 0;
-+	
++	int size;
++
 +	if (!TTF_WasInit() && TTF_Init() == -1) {
 +		wdprintf(V_ERROR, "textrenderer", "TTF_Init: %s\n", TTF_GetError());
-+		return result;
++		return 0;
 +	}
-+	
-+	tr->ttf_font = TTF_OpenFont(ttf_file, fontsize_points);
-+	
++
++	if (fontsize <= 0) fontsize = (tr->chheight > 0 ? tr->chheight : 12);
++
++	if (max_cjk_height < tr->chheight) max_cjk_height = tr->chheight;
++	tr->line_height = max_cjk_height;   /* 行高：汉字在这个高度里居中 */
++	size = textrenderer_ttf_fit_size(ttf_file, 2 * (tr->chwidth + 1) - 1, max_cjk_height, fontsize);
++	if (size <= 0) size = fontsize;
++
++	tr->ttf_font = TTF_OpenFont(ttf_file, size);
 +	if (tr->ttf_font) {
 +		tr->ttf_color = ttf_color;
 +		result = 1;
-+		wdprintf(V_INFO, "textrenderer", "TTF font loaded: %s size=%d\n", ttf_file, fontsize_points);
++		wdprintf(V_INFO, "textrenderer", "TTF font loaded: %s size=%d (cell %dx%d, CJK up to %dpx)\n",
++		         ttf_file, size, tr->chwidth, tr->chheight, max_cjk_height);
 +	} else {
-+		wdprintf(V_ERROR, "textrenderer", "Error opening TTF file: %s\n", ttf_file);
++		wdprintf(V_ERROR, "textrenderer", "Error opening TTF file %s: %s\n",
++		         ttf_file, TTF_GetError());
 +	}
 +	return result;
 +}
++
++/* 把一个字符绘制到 target 的 target_x/target_y 处（格子左上角）。
++ * 字形以位图英文那一格为中心摆放：汉字比英文高一档，上下各溢出一部分，
++ * 这样中英文混排时两者的中线是同一条，不会一个顶在上面、一个吊在下面。 */
++static int textrenderer_draw_ttf_char(const TextRenderer *tr, UCodePoint ch, SDL_Surface *target,
++                                      int target_x, int target_y, int cell_width)
++{
++	char         utf8[8];
++	int          len;
++	SDL_Surface *surface;
++	SDL_Rect     drect;
++	int          x, y, ascii_dy;
++
++	len = textrenderer_cp_to_utf8(ch, utf8);
++	if (len <= 0) return 0;
++	utf8[len] = '\0';
++
++	/* 小格子（5x7 这种）用单色渲染：笔画实，不会因为抗锯齿把细笔画淡成一片，
++	 * 否则小字号汉字看起来就像没画出来。大格子才用抗锯齿。 */
++	if (tr->chheight >= 10)
++		surface = TTF_RenderUTF8_Blended(tr->ttf_font, utf8, tr->ttf_color);
++	else
++		surface = NULL;
++	if (!surface)
++		surface = TTF_RenderUTF8_Solid(tr->ttf_font, utf8, tr->ttf_color);
++	if (!surface) return 0;
++
++	x = target_x + (cell_width - surface->w) / 2;
++	/* 垂直方向以整行为准：英文在行里是沉下去 ascii_dy 像素画的，
++	 * 汉字比英文高一档，要从行顶（而不是英文格顶）居中，
++	 * 这样中英文的底线才落在同一条上，英文不会显得往上跑。
++	 * ascii_dy 要和列表绘制那里的 SKIN_LIST_TEXT_DY 保持一致。 */
++	ascii_dy = 0;
++	if (tr->line_height > tr->chheight) {
++		ascii_dy = (tr->line_height - tr->chheight + 1) / 2;
++		/* 平分之后英文还偏高 1px，再沉 1px；行高只多 1px 的字体（显示区）不动 */
++		if (tr->line_height - tr->chheight >= 2) ascii_dy += 1;
++	}
++	y = target_y - ascii_dy + (tr->line_height > tr->chheight
++	                           ? (tr->line_height - surface->h) / 2
++	                           : (tr->chheight - surface->h + 1) / 2);
++	if (x < target_x) x = target_x;
++
++	drect.x = x;
++	drect.y = y;
++	drect.w = surface->w;
++	drect.h = surface->h;
++	SDL_BlitSurface(surface, NULL, target, &drect);
++	SDL_FreeSurface(surface);
++	return 1;
++}
++
 +#endif
 +
  void textrenderer_free(TextRenderer *tr)
@@ -162,167 +443,243 @@ diff -uprN a/src/frontends/sdl/textrenderer.c b/src/frontends/sdl/textrenderer.c
  		SDL_FreeSurface(tr->chars);
  		tr->chars = NULL;
  	}
--}
--
--void textrenderer_draw_char(const TextRenderer *tr, UCodePoint ch, SDL_Surface *target, int target_x, int target_y)
--{
-+#ifndef SDLFE_WITHOUT_SDL_TTF
++#if !defined(SDLFE_WITHOUT_SDL_TTF)
 +	if (tr->ttf_font != NULL) {
 +		TTF_CloseFont(tr->ttf_font);
 +		tr->ttf_font = NULL;
 +	}
 +#endif
-+}
-+
-+/* 检测是否为中文字符 */
-+static int is_chinese(UCodePoint ch)
-+{
-+	return (ch >= 0x4E00 && ch <= 0x9FFF);  /* CJK统一表意文字 */
-+}
-+
-+void textrenderer_draw_char(TextRenderer *tr, UCodePoint ch, SDL_Surface *target, int target_x, int target_y)
-+{
-+#ifndef SDLFE_WITHOUT_SDL_TTF
-+	/* 如果是中文字符且TTF字体可用，用TTF渲染 */
-+	if (is_chinese(ch) && tr->ttf_font != NULL) {
-+		char utf8_char[5] = {0};
-+		/* 将Unicode码点转换为UTF-8 */
-+		if (ch < 0x800) {
-+			utf8_char[0] = 0xC0 | (ch >> 6);
-+			utf8_char[1] = 0x80 | (ch & 0x3F);
-+		} else if (ch < 0x10000) {
-+			utf8_char[0] = 0xE0 | (ch >> 12);
-+			utf8_char[1] = 0x80 | ((ch >> 6) & 0x3F);
-+			utf8_char[2] = 0x80 | (ch & 0x3F);
-+		} else {
-+			utf8_char[0] = 0xF0 | (ch >> 18);
-+			utf8_char[1] = 0x80 | ((ch >> 12) & 0x3F);
-+			utf8_char[2] = 0x80 | ((ch >> 6) & 0x3F);
-+			utf8_char[3] = 0x80 | (ch & 0x3F);
-+		}
-+		
-+		SDL_Surface *surface = TTF_RenderUTF8_Solid(tr->ttf_font, utf8_char, tr->ttf_color);
-+		if (surface) {
-+			SDL_Rect drect = {target_x, target_y, surface->w, surface->h};
-+			SDL_BlitSurface(surface, NULL, target, &drect);
-+			SDL_FreeSurface(surface);
-+			return;
-+		}
-+	}
-+#endif
-+    
- 	const int n = (ch - '!') * tr->chwidth;
+ }
+ 
+ void textrenderer_draw_char(const TextRenderer *tr, UCodePoint ch, SDL_Surface *target, int target_x, int target_y)
+ {
+-	const int n = (ch - '!') * tr->chwidth;
++	int       n, in_bitmap;
  	SDL_Rect  srect, drect;
  
-@@ -64,14 +136,14 @@ void textrenderer_draw_char(const TextRe
+-	if (n >= 0) {
+-		srect.x = 1 + n;
+-		srect.y = 1;
+-		srect.w = tr->chwidth;
+-		srect.h = tr->chheight;
++	if (!tr->chars) return;
+ 
+-		drect.x = target_x;
+-		drect.y = target_y;
+-		drect.w = 1;
+-		drect.h = 1;
++	/* 这个字在位图字体里到底有没有？字体图里每个字符占 chwidth 个像素 */
++	n = ((int)ch - '!') * tr->chwidth;
++	in_bitmap = (ch >= '!' && n >= 0 && 1 + n + tr->chwidth <= tr->chars->w);
+ 
+-		SDL_BlitSurface(tr->chars, &srect, target, &drect);
++	if (!in_bitmap) {
++#if !defined(SDLFE_WITHOUT_SDL_TTF)
++		/* 位图字体里没有的字（中文等）改用 TTF 字体绘制，并占两格宽度 */
++		if (ch > 0x7E && tr->ttf_font) {
++			int cell_width = (textrenderer_char_is_wide(ch) ? 2 : 1) * (tr->chwidth + 1) - 1;
++
++			if (textrenderer_draw_ttf_char(tr, ch, target, target_x, target_y, cell_width))
++				return;
++		}
++#endif
++		return; /* 既没有位图字形也没有 TTF 字体：宁可不画，也别去采样字体图外面的像素 */
  	}
++
++	srect.x = 1 + n;
++	srect.y = 1;
++	srect.w = tr->chwidth;
++	srect.h = tr->chheight;
++
++	drect.x = target_x;
++	drect.y = target_y;
++	drect.w = 1;
++	drect.h = 1;
++
++	SDL_BlitSurface(tr->chars, &srect, target, &drect);
  }
  
--void textrenderer_draw_string_codepoints(const TextRenderer *tr, const UCodePoint *str, int str_len, SDL_Surface *target, int target_x, int target_y)
-+void textrenderer_draw_string_codepoints(TextRenderer *tr, const UCodePoint *str, int str_len, SDL_Surface *target, int target_x, int target_y)
+ void textrenderer_draw_string_codepoints(const TextRenderer *tr, const UCodePoint *str, int str_len, SDL_Surface *target, int target_x, int target_y)
  {
  	int i;
- 	for (i = 0; i < str_len && str[i]; i++)
- 		textrenderer_draw_char(tr, str[i], target, target_x + i * (tr->chwidth + 1), target_y);
+-	for (i = 0; i < str_len && str[i]; i++)
+-		textrenderer_draw_char(tr, str[i], target, target_x + i * (tr->chwidth + 1), target_y);
++	int x = target_x;
++
++	for (i = 0; i < str_len && str[i]; i++) {
++		textrenderer_draw_char(tr, str[i], target, x, target_y);
++		/* 汉字占两格，否则下一个字会叠上来 */
++		x += (textrenderer_char_is_wide(str[i]) ? 2 : 1) * (tr->chwidth + 1);
++	}
  }
  
--void textrenderer_draw_string(const TextRenderer *tr, const char *str, SDL_Surface *target, int target_x, int target_y)
-+void textrenderer_draw_string(TextRenderer *tr, const char *str, SDL_Surface *target, int target_x, int target_y)
+ void textrenderer_draw_string(const TextRenderer *tr, const char *str, SDL_Surface *target, int target_x, int target_y)
+@@ -84,13 +337,21 @@ int textrenderer_get_string_length(const char *str)
+ 
+ int textrenderer_get_string_length(const char *str)
  {
+-	int i, len = (int)strlen(str);
+-	int len_const = len;
+-	int utf8_chars = charset_utf8_len(str);
++	int i = 0, cols = 0;
++	int l = (int)strlen(str);
+ 
+-	for (i = 0; i < len_const-1; i++)
+-		if (str[i] == '*' && str[i+1] == '*') utf8_chars--;
+-	return utf8_chars;
++	/* 返回的是“列数”而不是字节数：一个汉字算两列 */
++	while (i < l && str[i]) {
++		UCodePoint ch;
++
++		if (str[i] == '*' && i+1 < l && str[i+1] == '*') { /* 高亮标记不占宽度 */
++			i += 2;
++			continue;
++		}
++		i += textrenderer_utf8_decode(str+i, &ch);
++		cols += textrenderer_char_is_wide(ch) ? 2 : 1;
++	}
++	return cols;
+ }
+ 
+ void textrenderer_draw_string_with_highlight(const TextRenderer *tr1, const TextRenderer *tr2,
+@@ -99,46 +360,73 @@ void textrenderer_draw_string_with_highlight(const Tex
+                                              int max_length, Render_Mode rm)
+ {
+ 	int highlight = 0;
+-	int i, j;
++	int shift = 0;   /* 汉字比两格窄 1px 的累计偏移，让字间只留 1px 空隙 */
++	int i, cp, col;
+ 	int l = (int)strlen(str);
  	int utf8_chars = charset_utf8_len(str)+1;
  	UCodePoint *ustr = utf8_chars > 0 ? malloc(sizeof(UCodePoint) * (utf8_chars+1)) : NULL;
-@@ -93,7 +165,7 @@ int textrenderer_get_string_length(const
- 	return utf8_chars;
- }
++	int cw1 = tr1->chwidth + 1;
++	int cw2 = tr2->chwidth + 1;
  
--void textrenderer_draw_string_with_highlight(const TextRenderer *tr1, const TextRenderer *tr2,
-+void textrenderer_draw_string_with_highlight(TextRenderer *tr1, TextRenderer *tr2,
-                                              const char *str, int str_offset,
-                                              SDL_Surface *target, int target_x, int target_y,
-                                              int max_length, Render_Mode rm)
-@@ -127,17 +199,22 @@ void textrenderer_draw_string_with_highl
+ 	if (rm == RENDER_ARROW) {
+ 		if (str_offset > 0)
+ 			textrenderer_draw_char(tr2, '<', target, target_x, target_y);
+ 		if (textrenderer_get_string_length(str) - str_offset > max_length) {
+-			textrenderer_draw_char(tr2, '>', target, target_x + (max_length - 1) * (tr2->chwidth + 1), target_y);
++			textrenderer_draw_char(tr2, '>', target, target_x + (max_length - 1) * cw2, target_y);
+ 			max_length--;
+ 		}
+ 	}
+ 
+ 	if (rm == RENDER_CROP) {
+-		if (utf8_chars > max_length) {
++		if (textrenderer_get_string_length(str) > max_length) {
+ 			int current_max = 0;
+ 
+-			for (i = 0, j = 0; j < max_length && str[i] != '\0'; i++, j++) {
+-				if (str[i] == '*' && i+1 < l && str[i+1] == '*') j-=2;
+-				if (str[i] == ' ') current_max = j;
++			i = 0;
++			col = 0;
++			while (i < l && str[i] && col < max_length) {
++				UCodePoint ch;
++
++				if (str[i] == '*' && i+1 < l && str[i+1] == '*') {
++					i += 2;
++					continue;
++				}
++				if (str[i] == ' ') current_max = col;
++				i += textrenderer_utf8_decode(str+i, &ch);
++				col += textrenderer_char_is_wide(ch) ? 2 : 1;
+ 			}
+ 			max_length = current_max;
+ 		}
+ 	}
  
  	if (ustr && charset_utf8_to_codepoints(ustr, str, utf8_chars)) {
- 		for (i = 0, j = 0; i < utf8_chars && j - str_offset < max_length; i++, j++) {
-+			/* 跳过高亮标记 **/
- 			if (str[i] == '*' && i+1 < utf8_chars && str[i+1] == '*') {
+-		for (i = 0, j = 0; i < utf8_chars && j - str_offset < max_length; i++, j++) {
+-			if (str[i] == '*' && i+1 < utf8_chars && str[i+1] == '*') {
++		/* i 走字节、cp 走码点（** 标记是两字节两码点）、col 走屏幕列（汉字算两列），
++		 * 三者分开算，中英混排才不会错位。标记本身不画，只切换颜色。 */
++		for (i = 0, cp = 0, col = 0; i < l && cp < utf8_chars && ustr[cp] && col - str_offset < max_length; ) {
++			int        width, len;
++			UCodePoint ch;
++
++			if (str[i] == '*' && i+1 < l && str[i+1] == '*') {
  				highlight = !highlight;
 -				i+=2;
-+				i += 2;
-+				if (i >= utf8_chars) break;
++				i  += 2;
++				cp += 2;
++				continue;
  			}
- 			if (j >= str_offset && (j != str_offset || str_offset == 0)) {
+-			if (j >= str_offset && (j != str_offset || str_offset == 0)) {
 -				if (!highlight)
 -					textrenderer_draw_char(tr1, ustr[i], target, 
 -										   target_x + (j-str_offset) * (tr1->chwidth + 1), target_y);
 -				else
 -					textrenderer_draw_char(tr2, ustr[i], target, 
 -										   target_x + (j-str_offset) * (tr2->chwidth + 1), target_y);
-+				/* 关键修改：确保 j 的索引正确 */
-+				int draw_x = target_x + (j - str_offset) * (tr1->chwidth + 1);
-+				if (!highlight) {
-+					/* 使用 tr1 绘制普通文本 */
-+					textrenderer_draw_char(tr1, ustr[i], target, draw_x, target_y);
-+				} else {
-+					/* 使用 tr2 绘制高亮文本 */
-+					textrenderer_draw_char(tr2, ustr[i], target, draw_x, target_y);
-+				}
++
++			ch    = ustr[cp];
++			len   = textrenderer_utf8_seq_len(str+i);
++			if (len <= 0) len = 1;
++			width = textrenderer_char_is_wide(ch) ? 2 : 1;
++
++			if (col >= str_offset && col + width - str_offset <= max_length) {
++				/* 列宽是 6px 一格，汉字占两格 12px；字本身 10px 宽，
++				 * 每多排一个汉字就往前收 1px，字间空隙从 2px 收到 1px */
++				textrenderer_draw_char(highlight ? tr2 : tr1, ch, target,
++				                       target_x + (col - str_offset) * cw1 - shift, target_y);
++				if (width > 1) shift += TTF_CJK_TIGHTEN;
  			}
++			i   += len;
++			cp  += 1;
++			col += width;
  		}
  	}
+ 	if (ustr) free(ustr);
 diff -uprN a/src/frontends/sdl/textrenderer.h b/src/frontends/sdl/textrenderer.h
---- a/src/frontends/sdl/textrenderer.h	2026-04-19 12:34:57.298639501 +0800
-+++ b/src/frontends/sdl/textrenderer.h	2026-04-19 21:24:56.919787490 +0800
-@@ -15,14 +15,22 @@
+--- a/src/frontends/sdl/textrenderer.h	2026-12-11 19:30:31
++++ b/src/frontends/sdl/textrenderer.h	2026-12-11 20:19:26
+@@ -15,6 +15,9 @@
   */
  #include "SDL.h"
  #include "SDL_image.h"
-+#ifndef SDLFE_WITHOUT_SDL_TTF
++#if !defined(SDLFE_WITHOUT_SDL_TTF)
 +#include <SDL/SDL_ttf.h>
 +#endif
  #include "charset.h"
  
  #ifndef GMU_TEXTRENDERER_H
- #define GMU_TEXTRENDERER_H
-+
- struct _TextRenderer
+@@ -23,6 +26,11 @@ struct _TextRenderer
  {
  	SDL_Surface *chars;
  	int chwidth, chheight;
-+#ifndef SDLFE_WITHOUT_SDL_TTF
-+	TTF_Font *ttf_font;      /* 新增：TTF字体句柄 */
-+	SDL_Color ttf_color;     /* 新增：TTF字体颜色 */
++#if !defined(SDLFE_WITHOUT_SDL_TTF)
++	TTF_Font *ttf_font;    /* 备用 TTF 字体，用于位图字体里没有的字（中文等） */
++	SDL_Color ttf_color;   /* 备用 TTF 字体的文字颜色 */
++	int       line_height; /* 这一行实际有多高（列表行距），汉字据此在行内居中 */
 +#endif
  };
  
  typedef struct _TextRenderer TextRenderer;
-@@ -30,15 +38,18 @@ typedef struct _TextRenderer TextRendere
+@@ -30,6 +38,10 @@ int  textrenderer_init(TextRenderer *tr, char *chars_f
  typedef enum { RENDER_DEFAULT, RENDER_CROP, RENDER_ARROW } Render_Mode;
  
  int  textrenderer_init(TextRenderer *tr, char *chars_file, int chwidth, int chheight);
-+#ifndef SDLFE_WITHOUT_SDL_TTF
-+int  textrenderer_init_ttf(TextRenderer *tr, const char *ttf_file, int fontsize_points, SDL_Color ttf_color);
++#if !defined(SDLFE_WITHOUT_SDL_TTF)
++int  textrenderer_init_ttf(TextRenderer *tr, const char *ttf_file, int fontsize,
++                            int max_cjk_height, SDL_Color ttf_color);
 +#endif
  void textrenderer_free(TextRenderer *tr);
--void textrenderer_draw_char(const TextRenderer *tr, UCodePoint ch, SDL_Surface *target, 
-+void textrenderer_draw_char(TextRenderer *tr, UCodePoint ch, SDL_Surface *target, 
+ void textrenderer_draw_char(const TextRenderer *tr, UCodePoint ch, SDL_Surface *target, 
                              int target_x, int target_y);
--void textrenderer_draw_string_codepoints(const TextRenderer *tr, const UCodePoint *str, 
-+void textrenderer_draw_string_codepoints(TextRenderer *tr, const UCodePoint *str, 
-                                          int str_len, SDL_Surface *target, 
-                                          int target_x, int target_y);
--void textrenderer_draw_string(const TextRenderer *tr, const char *str, SDL_Surface *target, 
-+void textrenderer_draw_string(TextRenderer *tr, const char *str, SDL_Surface *target, 
-                               int target_x, int target_y);
--void textrenderer_draw_string_with_highlight(const TextRenderer *tr1, const TextRenderer *tr2,
-+void textrenderer_draw_string_with_highlight(TextRenderer *tr1, TextRenderer *tr2,
-                                              const char *str, int str_offset,
-                                              SDL_Surface *target, int target_x, int target_y,
-                                              int max_length, Render_Mode rm);
 diff -uprN a/src/hw_miyoo.c b/src/hw_miyoo.c
---- a/src/hw_miyoo.c	2026-04-23 09:05:35.123988318 +0800
-+++ b/src/hw_miyoo.c	2026-04-23 10:26:06.823956294 +0800
-@@ -21,7 +21,6 @@
+--- a/src/hw_miyoo.c	2026-12-11 19:25:23
++++ b/src/hw_miyoo.c	2026-12-11 19:26:32
+@@ -14,6 +14,7 @@
+  * for details.
+  */
+ #include <stdio.h>
++#include <stdlib.h>
+ #include "hw_miyoo.h"
+ #include "oss_mixer.h"
+ #include "debug.h"
+@@ -21,7 +22,6 @@ static int selected_mixer = -1;
  static int display_on_value = 100;
  static int selected_mixer = -1;
  
@@ -330,7 +687,7 @@ diff -uprN a/src/hw_miyoo.c b/src/hw_miyoo.c
  #define MIYOO_LID_CONF  "/sys/devices/platform/backlight/backlight/backlight/brightness"
  
  static int read_conf(const char *file)
-@@ -98,12 +97,15 @@ void hw_display_on(void)
+@@ -98,12 +98,15 @@ void hw_display_on(void)
  	FILE *f;
    char buf[32]={0};
  
