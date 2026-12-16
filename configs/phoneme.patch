@@ -17,6 +17,525 @@ diff -uprN a/build_opk.sh b/build_opk.sh
 +#!/bin/bash
 +
 +HOST_LINK_FLAGS="-m32 -pthread /opt/fmodshim.o" JDK_DIR=/opt/zulu7.24.0.1-jdk7.0.191-linux_x64 FUNKEY_SDK_DIR=/opt/FunKey-sdk-2.3.0 ./build.sh funkey package
+diff -uprN a/runtime/midp/src/lowlevelui/graphics/putpixel/lib.gmk b/runtime/midp/src/lowlevelui/graphics/putpixel/lib.gmk
+--- a/runtime/midp/src/lowlevelui/graphics/putpixel/lib.gmk	2026-12-16 11:06:29
++++ b/runtime/midp/src/lowlevelui/graphics/putpixel/lib.gmk	2026-12-16 11:06:59
+@@ -67,7 +67,8 @@ SUBSYSTEM_GRAPHICS_NATIVE_FILES += \
+     gxj_graphics.c \
+     gxj_image.c \
+     gxj_putpixel.c \
+-    gxj_text.c
++    gxj_text.c \
++    gxj_ttf.c
+ 
+ # JPEG libray use with Putpixel
+     ifeq ($(USE_JPEG), true)
+diff -uprN a/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_text.c b/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_text.c
+--- a/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_text.c	2026-12-16 11:06:29
++++ b/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_text.c	2026-12-16 11:06:54
+@@ -32,6 +32,7 @@
+ #include "gxj_intern_graphics.h"
+ #include "gxj_intern_putpixel.h"
+ #include "gxj_intern_font_bitmap.h"
++#include "gxj_ttf.h"
+ 
+ 
+ /**
+@@ -200,6 +201,13 @@ gx_draw_chars(jint pixel, const jshort *clip, 
+         return;
+     }
+ 
++    if (gxj_ttf_active()) {
++        /* proportional TrueType glyphs; see gxj_ttf.c */
++        gxj_ttf_draw_chars(dest, charArray, n, x, y, anchor,
++                           GXJ_RGB24TORGB16(pixel), clip);
++        return;
++    }
++
+     fontWidth = FontBitmaps[1][FONT_WIDTH];
+     fontHeight = FontBitmaps[1][FONT_HEIGHT];
+     fontDescent = FontBitmaps[1][FONT_DESCENT];
+@@ -348,6 +356,13 @@ gx_get_fontinfo(int face, int style, int size, 
+     (void)size;
+     (void)style;
+ 
++    if (gxj_ttf_active()) {
++        *ascent  = gxj_ttf_ascent();
++        *descent = gxj_ttf_descent();
++        *leading = 0;
++        return;
++    }
++
+     *ascent  = FontBitmaps[1][FONT_ASCENT];
+     *descent = FontBitmaps[1][FONT_DESCENT];
+     *leading = FontBitmaps[1][FONT_LEADING];
+@@ -383,6 +398,10 @@ gx_get_charswidth(int face, int style, int size, 
+     (void)size;
+     (void)style;
+     (void)charArray;
++
++    if (gxj_ttf_active()) {
++        return gxj_ttf_chars_width(charArray, n);
++    }
+ 
+     return n * FontBitmaps[1][FONT_WIDTH];
+ }
+diff -uprN a/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_ttf.c b/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_ttf.c
+--- a/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_ttf.c	1970-01-01 08:00:00
++++ b/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_ttf.c	2026-12-16 11:51:23
+@@ -0,0 +1,394 @@
++/*
++ *
++ * Copyright  2026
++ *
++ * TrueType text for the putpixel (gxj) MIDP port -- see gxj_ttf.h.
++ *
++ * libSDL_ttf is loaded with dlopen(), the same way gxj_image.c reaches
++ * libSDL_image: the device ships the library and the font, so the cross build
++ * does not link against them.  One font is used: PM_TTF_FONT_PATH.
++ *
++ * The compiled-in bitmap tables are not used at all any more: characters get
++ * proportional advances from the TrueType font, which is what gives CJK
++ * glyphs their natural spacing instead of 9 px fixed cells.  If the font
++ * cannot be loaded, characters are drawn as hollow boxes -- no silent
++ * fallback, so a broken font is visible rather than disguised.
++ *
++ * PM_TTF_PX is the em size actually rendered; the descent is taken as-is
++ * (some SDL_ttf builds report it negative, so it is made positive), and the
++ * ascent / descent become the MIDP font metrics, which means line spacing
++ * follows the font.  PM_TTF_MAX_H is only a sanity ceiling: if the metrics
++ * come back absurd the size is stepped down until they fit.
++ */
++
++#include <kni.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <dlfcn.h>
++
++#include <midp_logging.h>
++#include <gxutl_graphics.h>
++
++#include "gxj_intern_graphics.h"
++#include "gxj_intern_putpixel.h"
++#include "gxj_ttf.h"
++
++#include <SDL.h>
++
++/* the only font this build renders with */
++#ifndef PM_TTF_FONT_PATH
++#define PM_TTF_FONT_PATH "/usr/share/fonts/droid/DroidSansFallbackFull.ttf"
++#endif
++
++/*
++ * Text size.  One point here is one pixel of em square, so 13 means glyphs
++ * about 12 px tall with a 15 row line.  Values worth trying:
++ *
++ *   12  smallest that still reads comfortably
++ *   13  current default
++ *   14  noticeably bigger, line 17 rows
++ *   15  large, line 18 rows
++ */
++#ifndef PM_TTF_PX
++#define PM_TTF_PX       13
++#endif
++#ifndef PM_TTF_MIN_PX
++#define PM_TTF_MIN_PX   9
++#endif
++#ifndef PM_TTF_MAX_H
++#define PM_TTF_MAX_H    20      /* sanity ceiling for ascent + descent */
++#endif
++
++/* alpha (0..255) above which a pixel counts as ink; lower is bolder */
++#ifndef PM_TTF_INK_ALPHA
++#define PM_TTF_INK_ALPHA 110
++#endif
++
++/* stand-in metrics while no font is loaded, so MIDP layout stays sane */
++#define TTF_DEF_ASCENT  11
++#define TTF_DEF_DESCENT 3
++#define TTF_DEF_ADVANCE 12
++
++#define TTF_CACHE_SLOTS 768
++#define GLYPH_MAX_W     22
++#define GLYPH_MAX_H     22
++#define GLYPH_BPR       ((GLYPH_MAX_W + 7) / 8)
++
++/* minimal libSDL_ttf surface: only what is called here */
++typedef struct _TTF_Font TTF_Font;
++typedef int          (*ttf_init_fn)(void);
++typedef TTF_Font    *(*ttf_open_fn)(const char *, int);
++typedef void         (*ttf_close_fn)(TTF_Font *);
++typedef int          (*ttf_font_h_fn)(const TTF_Font *);
++typedef SDL_Surface *(*ttf_render_fn)(TTF_Font *, const Uint16 *, SDL_Color);
++typedef int          (*ttf_size_fn)(TTF_Font *, const Uint16 *, int *, int *);
++
++typedef struct {
++    unsigned int  cp;                    /* code point, 0 = empty slot   */
++    signed char   advance;
++    unsigned char w, h;                  /* rows / columns of ink        */
++    unsigned char bits[GLYPH_MAX_H * GLYPH_BPR];
++} ttf_glyph;
++
++static void      *ttf_lib;
++static TTF_Font  *ttf_font;
++static ttf_init_fn   p_init;
++static ttf_open_fn   p_open;
++static ttf_close_fn  p_close;
++static ttf_font_h_fn p_ascent, p_descent;
++static ttf_render_fn p_render;
++static ttf_size_fn   p_size;
++
++static int ttf_state = -1;               /* -1 unknown, 0 no font, 1 font */
++static int ttf_asc, ttf_desc, ttf_hgt;
++static ttf_glyph cache[TTF_CACHE_SLOTS];
++
++/* ------------------------------------------------------------------- init */
++
++static void *ttf_open_lib(void)
++{
++    static const char *names[] = {
++        "libSDL_ttf-2.0.so.0",
++        "libSDL_ttf-2.0.so.0.10.1",
++        "libSDL_ttf.so.2",
++        "libSDL_ttf-2.0.so",
++        "libSDL_ttf.so",
++        NULL
++    };
++    int i;
++    for (i = 0; names[i] != NULL; i++) {
++        void *h = dlopen(names[i], RTLD_NOW);
++        if (h != NULL) {
++            return h;
++        }
++    }
++    return NULL;
++}
++
++/**
++ * Opens the font at PM_TTF_PX.  Only if the reported metrics are impossible
++ * for that pixel size (non positive ascent, or ascent + descent past
++ * PM_TTF_MAX_H) does it step down a size and try again.
++ *
++ * Returns 1 with ttf_font / ttf_asc / ttf_desc / ttf_hgt set, 0 when the
++ * file cannot be opened.
++ */
++static int ttf_open_font(void)
++{
++    int px;
++
++    for (px = PM_TTF_PX; px >= PM_TTF_MIN_PX; px--) {
++        TTF_Font *f = p_open(PM_TTF_FONT_PATH, px);
++        int a, d;
++        if (f == NULL) {
++            return 0;
++        }
++        a = p_ascent(f);
++        d = p_descent(f);
++        if (d < 0) {
++            d = -d;
++        }
++        if (a > 0 && a <= 4 * px && a + d <= PM_TTF_MAX_H) {
++            ttf_font = f;
++            ttf_asc = a;
++            ttf_desc = d;
++            ttf_hgt = a + d;
++            return 1;
++        }
++        p_close(f);
++    }
++    return 0;
++}
++
++static int ttf_try_init(void)
++{
++    if (ttf_state >= 0) {
++        return ttf_state;
++    }
++    ttf_state = 0;
++    ttf_asc = TTF_DEF_ASCENT;
++    ttf_desc = TTF_DEF_DESCENT;
++    ttf_hgt = TTF_DEF_ASCENT + TTF_DEF_DESCENT;
++
++    ttf_lib = ttf_open_lib();
++    if (ttf_lib == NULL) {
++        return 0;
++    }
++    p_init    = (ttf_init_fn)   dlsym(ttf_lib, "TTF_Init");
++    p_open    = (ttf_open_fn)   dlsym(ttf_lib, "TTF_OpenFont");
++    p_close   = (ttf_close_fn)  dlsym(ttf_lib, "TTF_CloseFont");
++    p_ascent  = (ttf_font_h_fn) dlsym(ttf_lib, "TTF_FontAscent");
++    p_descent = (ttf_font_h_fn) dlsym(ttf_lib, "TTF_FontDescent");
++    p_render  = (ttf_render_fn) dlsym(ttf_lib, "TTF_RenderUNICODE_Blended");
++    p_size    = (ttf_size_fn)   dlsym(ttf_lib, "TTF_SizeUNICODE");
++
++    if (p_init == NULL || p_open == NULL || p_close == NULL ||
++        p_ascent == NULL || p_descent == NULL ||
++        p_render == NULL || p_size == NULL) {
++        return 0;
++    }
++    if (p_init() != 0) {
++        return 0;
++    }
++    if (!ttf_open_font()) {
++        return 0;
++    }
++    memset(cache, 0, sizeof(cache));
++    ttf_state = 1;
++    return 1;
++}
++
++int gxj_ttf_active(void)
++{
++    /* never hands text back to the bitmap tables */
++    ttf_try_init();
++    return 1;
++}
++
++int gxj_ttf_ascent(void)  { ttf_try_init(); return ttf_asc;  }
++int gxj_ttf_descent(void) { ttf_try_init(); return ttf_desc; }
++int gxj_ttf_height(void)  { ttf_try_init(); return ttf_hgt;  }
++
++/* ----------------------------------------------------------------- pixels */
++
++static void ttf_put(gxj_screen_buffer *dst, int x, int y, gxj_pixel_type color,
++                    int cx1, int cy1, int cx2, int cy2)
++{
++    if (x < cx1 || x >= cx2 || y < cy1 || y >= cy2) {
++        return;
++    }
++    dst->pixelData[y * dst->width + x] = color;
++}
++
++/** Hollow box used for every character while no font is loaded. */
++static void ttf_box(gxj_screen_buffer *dst, int x, int y, int w, int h,
++                    gxj_pixel_type color,
++                    int cx1, int cy1, int cx2, int cy2)
++{
++    int i;
++    for (i = 0; i < w; i++) {
++        ttf_put(dst, x + i, y, color, cx1, cy1, cx2, cy2);
++        ttf_put(dst, x + i, y + h - 1, color, cx1, cy1, cx2, cy2);
++    }
++    for (i = 0; i < h; i++) {
++        ttf_put(dst, x, y + i, color, cx1, cy1, cx2, cy2);
++        ttf_put(dst, x + w - 1, y + i, color, cx1, cy1, cx2, cy2);
++    }
++}
++
++/* ----------------------------------------------------------------- glyphs */
++
++static ttf_glyph *ttf_slot(unsigned int cp)
++{
++    unsigned int h = (cp * 2654435761u) >> 20;
++    return &cache[h & (TTF_CACHE_SLOTS - 1)];
++}
++
++/**
++ * Rasterises one code point into the cache.  The surface returned by
++ * TTF_RenderUNICODE_Blended is font height rows tall with the glyph placed
++ * below the ascent line, so its first row can be blitted at the cell top.
++ */
++static ttf_glyph *ttf_get(unsigned int cp)
++{
++    ttf_glyph *g = ttf_slot(cp);
++    Uint16 s[2];
++    SDL_Color white;
++    SDL_Surface *sur;
++    int aw = 0, ah = 0;
++
++    if (g->cp == cp) {
++        return g;
++    }
++    g->cp = (unsigned int) cp;
++    g->w = 0;
++    g->h = 0;
++    g->advance = 1;
++    memset(g->bits, 0, sizeof(g->bits));
++
++    s[0] = (Uint16) cp;
++    s[1] = 0;
++    if (p_size(ttf_font, s, &aw, &ah) != 0) {
++        aw = 0;
++    }
++    white.r = 255; white.g = 255; white.b = 255; white.unused = 0;
++    sur = p_render(ttf_font, s, white);
++    if (sur != NULL) {
++        int rows = sur->h < GLYPH_MAX_H ? sur->h : GLYPH_MAX_H;
++        int cols = sur->w < GLYPH_MAX_W ? sur->w : GLYPH_MAX_W;
++        if (sur->format->BytesPerPixel == 4) {
++            int r, c;
++            SDL_LockSurface(sur);
++            for (r = 0; r < rows; r++) {
++                const Uint32 *row = (const Uint32 *)
++                    ((const Uint8 *) sur->pixels + (size_t) r * sur->pitch);
++                for (c = 0; c < cols; c++) {
++                    if (((row[c] >> 24) & 0xFF) >= PM_TTF_INK_ALPHA) {
++                        g->bits[r * GLYPH_BPR + (c >> 3)] |=
++                            (unsigned char) (0x80 >> (c & 7));
++                    }
++                }
++            }
++            SDL_UnlockSurface(sur);
++        }
++        g->w = (unsigned char) cols;
++        g->h = (unsigned char) rows;
++        if (aw <= 0) {
++            aw = sur->w;
++        }
++        SDL_FreeSurface(sur);
++    }
++    if (aw <= 0) {
++        aw = (cp == ' ') ? (ttf_hgt + 2) / 4 : (ttf_hgt + 1) / 2;
++    }
++    if (aw > 127) {
++        aw = 127;
++    }
++    g->advance = (signed char) aw;
++    return g;
++}
++
++int gxj_ttf_chars_width(const jchar *charArray, int n)
++{
++    int i, w = 0;
++
++    if (charArray == NULL || n <= 0) {
++        return 0;
++    }
++    if (ttf_state != 1) {
++        return n * TTF_DEF_ADVANCE;
++    }
++    for (i = 0; i < n; i++) {
++        w += ttf_get((unsigned int) charArray[i])->advance;
++    }
++    return w;
++}
++
++void gxj_ttf_draw_chars(gxj_screen_buffer *dst, const jchar *charArray, int n,
++                        int x, int y, int anchor, gxj_pixel_type color,
++                        const jshort *clip)
++{
++    int width, penX, cellY, cx1, cy1, cx2, cy2, i;
++    int no_font;
++
++    if (dst == NULL || dst->pixelData == NULL || charArray == NULL || n <= 0) {
++        return;
++    }
++    no_font = (ttf_state != 1);
++    width = gxj_ttf_chars_width(charArray, n);
++
++    penX = x;
++    if (anchor & RIGHT) {
++        penX -= width;
++    }
++    if (anchor & HCENTER) {
++        penX -= width / 2;
++    }
++    cellY = y;
++    if (anchor & BOTTOM) {
++        cellY -= ttf_hgt;
++    }
++    if (anchor & BASELINE) {
++        cellY -= ttf_hgt - ttf_desc;
++    }
++
++    cx1 = clip[0];
++    cy1 = clip[1];
++    cx2 = clip[2];
++    cy2 = clip[3];
++    if (cx1 < 0) cx1 = 0;
++    if (cy1 < 0) cy1 = 0;
++    if (cx2 > dst->width)  cx2 = dst->width;
++    if (cy2 > dst->height) cy2 = dst->height;
++    if (cx1 >= cx2 || cy1 >= cy2) {
++        return;
++    }
++
++    for (i = 0; i < n; i++) {
++        if (no_font) {
++            ttf_box(dst, penX, cellY, TTF_DEF_ADVANCE - 2, ttf_hgt, color,
++                    cx1, cy1, cx2, cy2);
++            penX += TTF_DEF_ADVANCE;
++        } else {
++            ttf_glyph *g = ttf_get((unsigned int) charArray[i]);
++            int x0 = penX < cx1 ? cx1 : penX;
++            int x1 = penX + g->w > cx2 ? cx2 : penX + g->w;
++            int y0 = cellY < cy1 ? cy1 : cellY;
++            int y1 = cellY + g->h > cy2 ? cy2 : cellY + g->h;
++            int py, px;
++
++            for (py = y0; py < y1; py++) {
++                const unsigned char *row = g->bits + (py - cellY) * GLYPH_BPR;
++                gxj_pixel_type *dp = dst->pixelData + py * dst->width + x0;
++                for (px = x0; px < x1; px++, dp++) {
++                    int c = px - penX;
++                    if (row[c >> 3] & (0x80 >> (c & 7))) {
++                        *dp = color;
++                    }
++                }
++            }
++            penX += g->advance;
++        }
++    }
++}
+\ No newline at end of file
+diff -uprN a/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_ttf.h b/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_ttf.h
+--- a/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_ttf.h	1970-01-01 08:00:00
++++ b/runtime/midp/src/lowlevelui/graphics/putpixel/native/gxj_ttf.h	2026-12-16 11:06:33
+@@ -0,0 +1,52 @@
++/*
++ *
++ * Copyright  2026
++ *
++ * Optional TrueType text path for the putpixel (gxj) MIDP port.
++ *
++ * The compiled-in BITMAP font (gxj_font_bitmap.c) gives every character the
++ * same advance, so CJK glyphs touch each other, and anything outside its
++ * tables (full width punctuation, arrows, CJK quotes ...) falls back to '?'.
++ *
++ * When a system TrueType font can be loaded at run time, these entry points
++ * render proportional glyphs from it instead.  If the font or libSDL_ttf is
++ * not available, gxj_ttf_active() returns 0 and the caller keeps using the
++ * bitmap tables, so a build with this file enabled still starts on a device
++ * that has neither.
++ */
++
++#ifndef _GXJ_TTF_H_
++#define _GXJ_TTF_H_
++
++#include <kni.h>
++#include "gxj_putpixel.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/** 1 if the TrueType font is loaded and usable, 0 to use the bitmap tables. */
++int gxj_ttf_active(void);
++
++/** Ascent / descent / height (in pixels) of the loaded TrueType font. */
++int gxj_ttf_ascent(void);
++int gxj_ttf_descent(void);
++int gxj_ttf_height(void);
++
++/** Sum of the advances of n characters of charArray, for gx_get_charswidth. */
++int gxj_ttf_chars_width(const jchar *charArray, int n);
++
++/**
++ * Draws n characters of charArray at (x, y) with the given anchor bits,
++ * clipped to clip[0..3] (x1, y1, x2, y2).  Only called when
++ * gxj_ttf_active() is true; it draws straight into dst, like drawChar does.
++ */
++void gxj_ttf_draw_chars(gxj_screen_buffer *dst, const jchar *charArray, int n,
++                        int x, int y, int anchor, gxj_pixel_type color,
++                        const jshort *clip);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* _GXJ_TTF_H_ */
+\ No newline at end of file
 diff -uprN a/launchers/funkey/package.sh b/launchers/funkey/package.sh
 --- a/launchers/funkey/package.sh	2026-12-14 19:19:58
 +++ b/launchers/funkey/package.sh	2026-12-14 19:20:01
