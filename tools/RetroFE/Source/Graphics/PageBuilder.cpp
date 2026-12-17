@@ -1104,7 +1104,19 @@ ScrollingList * PageBuilder::buildMenu(xml_node<> *menuXml, Page &page)
         dithering = true;
     }
 
+    /* Optional scrolling of long names inside a text list. */
+    float listScrollSpeed = 60.f;
+    float listScrollStartTime = 1.5f;
+    float listScrollEndTime = 1.5f;
+    xml_attribute<> *listScrollSpeedXml = menuXml->first_attribute("scrollingSpeed");
+    xml_attribute<> *listScrollStartTimeXml = menuXml->first_attribute("startTime");
+    xml_attribute<> *listScrollEndTimeXml = menuXml->first_attribute("endTime");
+    if (listScrollSpeedXml) listScrollSpeed = Utils::convertFloat(listScrollSpeedXml->value());
+    if (listScrollStartTimeXml) listScrollStartTime = Utils::convertFloat(listScrollStartTimeXml->value());
+    if (listScrollEndTimeXml) listScrollEndTime = Utils::convertFloat(listScrollEndTimeXml->value());
+
     menu = new ScrollingList(config_, page, layoutMode, commonMode, scaleX_, scaleY_, font, layoutKey, imageType, dithering);
+    menu->setListScrollParams( listScrollSpeed, listScrollStartTime, listScrollEndTime );
 
     /* Optional selection highlight that follows the selected menu item.
      * Declared on the <menu> so it can track the live component position. */
