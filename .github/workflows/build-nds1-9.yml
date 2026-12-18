@@ -67,8 +67,8 @@ jobs:
       id: organize
       if: env.UPLOAD_FIRMWARE == 'true' && !cancelled()
       run: |
-        /opt/mini/bin/arm-linux-gnueabihf-strip $PKG_NAME/drastic/lib/libSDL2-2.0.so.0 -o $PKG_NAME/drastic/backup/libSDL2-2.0.so.0
-        cd $PKG_NAME/drastic/backup
+        /opt/mini/bin/arm-linux-gnueabihf-strip $PKG_NAME/drastic/lib/libSDL2-2.0.so.0 -o $PKG_NAME/drastic/system/libSDL2-2.0.so.0
+        cd $PKG_NAME/drastic/system
         echo "FIRMWARE=$PWD" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
         
