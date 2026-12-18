@@ -39,7 +39,7 @@ diff -uprN a/sdl2/src/video/nds/nds_event.c b/sdl2/src/video/nds/nds_event.c
  
 diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
 --- a/sdl2/src/video/nds/nds_video.c	2026-12-18 09:34:19
-+++ b/sdl2/src/video/nds/nds_video.c	2026-12-18 09:39:00
++++ b/sdl2/src/video/nds/nds_video.c	2026-12-18 10:50:47
 @@ -379,6 +379,228 @@ TEST(sdl2_video, free_lcd_virtual_mem)
  }
  #endif
@@ -280,14 +280,7 @@ diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
  #if !defined(UT)
      myvideo.fb.fd = open("/dev/fb0", O_RDWR);
      if (myvideo.fb.fd < 0) {
-@@ -3804,12 +4030,16 @@ static int quit_lcd(void)
- static int quit_lcd(void)
- #endif
- {
--#if !defined(UT)
-+#if !defined(UT) && !defined(FUNKEY_LCD)
-     uint32_t args[4] = { 0, (uintptr_t)&myvideo.gfx.disp, 1, 0 };
- #endif
+@@ -3810,6 +4036,10 @@ static int quit_lcd(void)
  
      trace("call %s()\n", __func__);
  
@@ -318,20 +311,16 @@ diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
  }
  
  #if defined(UT)
-@@ -4146,9 +4382,11 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
-     int cur_filter = myconfig.filter;
- #endif
+@@ -4148,7 +4384,7 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
  
-+#if !defined(FUNKEY_LCD)
      int cur_mode_sel = myconfig.layout.mode.sel;
-+#endif
  
 -#if defined(TRIMUI_SMART)
 +#if defined(TRIMUI_SMART) && !defined(FUNKEY_LCD)
      int x = 0;
      int y = 0;
      int sw = srt.w;
-@@ -4528,6 +4766,9 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
+@@ -4528,6 +4764,9 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
  #endif
  
  #if defined(TRIMUI_SMART)
@@ -341,7 +330,7 @@ diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
      if ((pitch / srt.w) != 4) {
          error("only support in ARGB8888 format\n");
          return -1;
-@@ -4645,6 +4886,7 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
+@@ -4645,6 +4884,7 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
          return -1;
      }
  #endif
@@ -349,7 +338,7 @@ diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
  
  #if defined(MIYOO_MINI)
      myvideo.gfx.src.surf.phyAddr = NULL;
-@@ -5283,7 +5525,7 @@ static int flip_lcd(void)
+@@ -5283,7 +5523,7 @@ static int flip_lcd(void)
  
  static int flip_lcd(void)
  {
@@ -358,7 +347,7 @@ diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
      int r = 0;
  #endif
  
-@@ -5357,7 +5599,7 @@ static int flip_lcd(void)
+@@ -5357,7 +5597,7 @@ static int flip_lcd(void)
      myvideo.fb.var_info.yoffset ^= SCREEN_H;
  #endif
  
@@ -367,7 +356,7 @@ diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
      myvideo.gfx.buf.info.fb.addr[0] = (uintptr_t)((uint32_t *)myvideo.gfx.ion.padd + (SCREEN_W * SCREEN_H * myvideo.fb.flip));
      myvideo.gfx.mem[OVL_V_TOP_LADD0 >> 2] = myvideo.gfx.buf.info.fb.addr[0];
      ioctl(myvideo.fb.fd, FBIO_WAITFORVSYNC, &r);
-@@ -5991,6 +6233,22 @@ static int load_bg_image(void)
+@@ -5991,6 +6231,22 @@ static int load_bg_image(void)
  #endif
  
  #if defined(TRIMUI_SMART)
@@ -390,7 +379,7 @@ diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
          int x = 0;
          int y = 0;
          int z = 0;
-@@ -6010,6 +6268,7 @@ static int load_bg_image(void)
+@@ -6010,6 +6266,7 @@ static int load_bg_image(void)
              }
          }
          ioctl(myvideo.fb.fd, FBIO_WAITFORVSYNC, &z);
