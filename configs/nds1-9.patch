@@ -1,5 +1,5 @@
---- a/sdl2/src/video/nds/nds_video.h	2026-12-18 11:59:47
-+++ b/sdl2/src/video/nds/nds_video.h	2026-12-18 11:59:52
+--- a/sdl2/src/video/nds/nds_video.h
++++ b/sdl2/src/video/nds/nds_video.h
 @@ -108,6 +108,12 @@
  #define ION_H           NDS_Hx2
  #endif
@@ -28,8 +28,8 @@
  #endif
      } fb;
  
---- a/sdl2/src/video/nds/nds_video.c	2026-12-18 11:59:47
-+++ b/sdl2/src/video/nds/nds_video.c	2026-12-18 12:13:55
+--- a/sdl2/src/video/nds/nds_video.c
++++ b/sdl2/src/video/nds/nds_video.c
 @@ -378,7 +378,194 @@
      TEST_ASSERT_EQUAL_INT(0, free_lcd_virtual_mem());
  }
@@ -299,8 +299,8 @@
          int x = 0;
          int y = 0;
          int z = 0;
---- a/sdl2/src/video/nds/nds_event.c	2026-12-18 11:59:47
-+++ b/sdl2/src/video/nds/nds_event.c	2026-12-18 12:56:33
+--- a/sdl2/src/video/nds/nds_event.c
++++ b/sdl2/src/video/nds/nds_event.c
 @@ -6,6 +6,7 @@
  #include <unistd.h>
  #include <fcntl.h>
@@ -633,18 +633,17 @@
      if (pre_key_bits != myevent.input.button_status) {
          pre_key_bits = myevent.input.button_status;
          if (p) {
---- a/alsa/snd.c	2026-12-18 12:02:21
-+++ b/alsa/snd.c	2026-12-18 12:52:27
-@@ -21,6 +21,8 @@
+--- a/alsa/snd.c
++++ b/alsa/snd.c
+@@ -21,6 +21,7 @@
  #include <alsa/pcm.h>
  #include <linux/rtc.h>
  #include <linux/soundcard.h>
-+#include <linux/sound/asound.h>
 +#include <errno.h>
  #include <sys/mman.h>
  #include <sys/time.h>
  #include <sys/time.h>
-@@ -354,32 +356,161 @@
+@@ -354,32 +355,204 @@
  }
  #endif
  #endif
@@ -652,27 +651,91 @@
 +#if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
 +#define FUNKEY_PCM_DEV      "/dev/snd/pcmC0D0p"
 +
-+static void funkey_mask_set(struct snd_mask *m, unsigned int v)
++// the cross toolchain ships no kernel asound.h, so carry the pcm abi here.
++// layout is the stable one from linux/sound/asound.h (arm32, 32bit long).
++typedef unsigned long fk_pcm_uframes_t;
++
++struct fk_pcm_mask {
++    unsigned int bits[8];
++};
++
++struct fk_pcm_interval {
++    unsigned int min;
++    unsigned int max;
++    unsigned int openmin:1;
++    unsigned int openmax:1;
++    unsigned int integer:1;
++    unsigned int empty:1;
++};
++
++struct fk_pcm_hw_params {
++    unsigned int flags;
++    struct fk_pcm_mask masks[3];
++    struct fk_pcm_mask mres[5];
++    struct fk_pcm_interval intervals[12];
++    struct fk_pcm_interval ires[9];
++    unsigned int rmask;
++    unsigned int cmask;
++    unsigned int info;
++    unsigned int msbits;
++    unsigned int rate_num;
++    unsigned int rate_den;
++    fk_pcm_uframes_t fifo_size;
++    unsigned char reserved[64];
++};
++
++struct fk_pcm_sw_params {
++    int tstamp_mode;
++    unsigned int period_step;
++    unsigned int sleep_min;
++    fk_pcm_uframes_t avail_min;
++    fk_pcm_uframes_t start_threshold;
++    fk_pcm_uframes_t stop_threshold;
++    fk_pcm_uframes_t silence_threshold;
++    fk_pcm_uframes_t silence_size;
++    fk_pcm_uframes_t boundary;
++    unsigned char reserved[56];
++};
+ 
++#define FK_HW_PARAM_FIRST_MASK      0
++#define FK_HW_PARAM_FORMAT          1
++#define FK_HW_PARAM_SUBFORMAT       2
++#define FK_HW_PARAM_FIRST_INTERVAL  8
++#define FK_HW_PARAM_CHANNELS        10
++#define FK_HW_PARAM_RATE            11
++#define FK_HW_PARAM_PERIOD_SIZE     13
++#define FK_HW_PARAM_PERIODS         15
++#define FK_HW_PARAM_BUFFER_SIZE     17
++
++#define FK_FORMAT_S16_LE            2
++#define FK_SUBFORMAT_STD            0
++#define FK_TSTAMP_NONE              0
++
++#define FK_IOCTL_HW_PARAMS  _IOWR('A', 0x11, struct fk_pcm_hw_params)
++#define FK_IOCTL_SW_PARAMS  _IOWR('A', 0x13, struct fk_pcm_sw_params)
++#define FK_IOCTL_PREPARE    _IO('A', 0x40)
++
++static void funkey_mask_set(struct fk_pcm_mask *m, unsigned int v)
 +{
 +    m->bits[v / 32] |= (1u << (v % 32));
 +}
 +
-+static void funkey_ival_set(struct snd_interval *i, unsigned int v)
++static void funkey_ival_set(struct fk_pcm_interval *i, unsigned int v)
 +{
 +    i->min = v;
 +    i->max = v;
 +    i->integer = 1;
 +}
 +
-+// funkey: no OSS in the funkey kernel, so talk to the ALSA pcm node
++// funkey: no OSS in the funkey kernel, so talk to the alsa pcm node
 +// directly. same numeric format the core asks for: s16_le / 44100 / 2ch.
 +static int funkey_alsa_pcm_open(void)
 +{
-+    struct snd_pcm_hw_params hp;
-+    struct snd_pcm_sw_params sp;
++    struct fk_pcm_hw_params hp;
++    struct fk_pcm_sw_params sp;
 +    int fd = -1;
 +    int r = 0;
- 
++
 +    fd = open(FUNKEY_PCM_DEV, O_WRONLY | O_CLOEXEC);
 +    if (fd <= 0) {
 +        fprintf(stderr, "[NDS] no \"%s\"\n", FUNKEY_PCM_DEV);
@@ -682,36 +745,15 @@
 +    fprintf(stderr, "[NDS] pcm open \"%s\"\n", FUNKEY_PCM_DEV);
 +
 +    memset(&hp, 0, sizeof(hp));
-+    funkey_mask_set(
-+        &hp.masks[SNDRV_PCM_HW_PARAM_FORMAT - SNDRV_PCM_HW_PARAM_FIRST_MASK],
-+        SNDRV_PCM_FORMAT_S16_LE
-+    );
-+    funkey_mask_set(
-+        &hp.masks[SNDRV_PCM_HW_PARAM_SUBFORMAT - SNDRV_PCM_HW_PARAM_FIRST_MASK],
-+        SNDRV_PCM_SUBFORMAT_STD
-+    );
-+    funkey_ival_set(
-+        &hp.intervals[SNDRV_PCM_HW_PARAM_CHANNELS - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
-+        SND_CHANNELS
-+    );
-+    funkey_ival_set(
-+        &hp.intervals[SNDRV_PCM_HW_PARAM_RATE - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
-+        SND_FREQ
-+    );
-+    funkey_ival_set(
-+        &hp.intervals[SNDRV_PCM_HW_PARAM_PERIOD_SIZE - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
-+        SND_PERIOD
-+    );
-+    funkey_ival_set(
-+        &hp.intervals[SNDRV_PCM_HW_PARAM_PERIODS - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
-+        (SND_SAMPLES / SND_PERIOD)
-+    );
-+    funkey_ival_set(
-+        &hp.intervals[SNDRV_PCM_HW_PARAM_BUFFER_SIZE - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
-+        SND_SAMPLES
-+    );
++    funkey_mask_set(&hp.masks[FK_HW_PARAM_FORMAT - FK_HW_PARAM_FIRST_MASK], FK_FORMAT_S16_LE);
++    funkey_mask_set(&hp.masks[FK_HW_PARAM_SUBFORMAT - FK_HW_PARAM_FIRST_MASK], FK_SUBFORMAT_STD);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_CHANNELS - FK_HW_PARAM_FIRST_INTERVAL], SND_CHANNELS);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_RATE - FK_HW_PARAM_FIRST_INTERVAL], SND_FREQ);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_PERIOD_SIZE - FK_HW_PARAM_FIRST_INTERVAL], SND_PERIOD);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_PERIODS - FK_HW_PARAM_FIRST_INTERVAL], (SND_SAMPLES / SND_PERIOD));
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_BUFFER_SIZE - FK_HW_PARAM_FIRST_INTERVAL], SND_SAMPLES);
 +
-+    r = ioctl(fd, SNDRV_PCM_IOCTL_HW_PARAMS, &hp);
++    r = ioctl(fd, FK_IOCTL_HW_PARAMS, &hp);
 +    fprintf(stderr, "[NDS] pcm hw_params=%d errno=%d\n", r, errno);
 +    if (r < 0) {
 +        close(fd);
@@ -719,16 +761,16 @@
 +    }
 +
 +    memset(&sp, 0, sizeof(sp));
-+    sp.tstamp_mode = SNDRV_PCM_TSTAMP_NONE;
++    sp.tstamp_mode = FK_TSTAMP_NONE;
 +    sp.period_step = 1;
 +    sp.avail_min = SND_PERIOD;
 +    sp.start_threshold = SND_PERIOD;
 +    sp.stop_threshold = SND_SAMPLES;
 +    sp.silence_threshold = 0;
-+    r = ioctl(fd, SNDRV_PCM_IOCTL_SW_PARAMS, &sp);
++    r = ioctl(fd, FK_IOCTL_SW_PARAMS, &sp);
 +    fprintf(stderr, "[NDS] pcm sw_params=%d errno=%d\n", r, errno);
 +
-+    r = ioctl(fd, SNDRV_PCM_IOCTL_PREPARE);
++    r = ioctl(fd, FK_IOCTL_PREPARE);
 +    fprintf(stderr, "[NDS] pcm prepare=%d errno=%d\n", r, errno);
 +
 +    return fd;
@@ -749,7 +791,7 @@
 +        }
 +
 +        if (errno == EPIPE) {
-+            ioctl(fd, SNDRV_PCM_IOCTL_PREPARE);
++            ioctl(fd, FK_IOCTL_PREPARE);
 +            r = write(fd, buf, len);
 +        }
 +    }
@@ -808,7 +850,7 @@
  
      return 0;
  }
-@@ -694,7 +825,7 @@
+@@ -694,7 +867,7 @@
  #endif
  
  #if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
@@ -817,7 +859,7 @@
  #endif
  
  #if defined(FXTEC_QX1000) || defined(MOTO_XT897)
-@@ -1031,7 +1162,7 @@
+@@ -1031,7 +1204,7 @@
  #endif
  
  #if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
