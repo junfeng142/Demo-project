@@ -1,0 +1,435 @@
+diff -uprN a/sdl2/src/video/nds/nds_event.c b/sdl2/src/video/nds/nds_event.c
+--- a/sdl2/src/video/nds/nds_event.c	2026-12-18 09:34:19
++++ b/sdl2/src/video/nds/nds_event.c	2026-12-18 09:36:12
+@@ -1387,7 +1387,7 @@ TEST(sdl2_event, update_latest_keypad_value)
+ }
+ #endif
+ 
+-#if defined(TRIMUI_SMART) || defined(UT)
++#if (defined(TRIMUI_SMART) || defined(UT)) && !defined(FUNKEY_LCD)
+ static int handle_trimui_special_key(void)
+ {
+     int r = 0;
+@@ -1712,7 +1712,7 @@ int input_handler(void *data)
+             handle_hotkey();
+         }
+ 
+-#if defined(TRIMUI_SMART) || defined(UT)
++#if (defined(TRIMUI_SMART) || defined(UT)) && !defined(FUNKEY_LCD)
+         handle_trimui_special_key();
+ #endif
+ 
+@@ -1784,7 +1784,7 @@ void init_event(void)
+ #endif
+ #endif
+ 
+-#if defined(TRIMUI_SMART) || defined(UT)
++#if (defined(TRIMUI_SMART) || defined(UT)) && !defined(FUNKEY_LCD)
+     myevent.cust_key.gpio = NULL;
+     myevent.cust_key.fd = open("/dev/mem", O_RDWR);
+     if (myevent.cust_key.fd > 0) {
+@@ -1861,7 +1861,7 @@ void quit_event(void)
+     }
+ #endif
+ 
+-#if defined(TRIMUI_SMART) || defined(UT)
++#if (defined(TRIMUI_SMART) || defined(UT)) && !defined(FUNKEY_LCD)
+     if (myevent.cust_key.fd > 0) {
+         uint32_t *p = (uint32_t *)(myevent.cust_key.mem + 0x800 + (0x24 * 6) + 0x04);
+ 
+diff -uprN a/sdl2/src/video/nds/nds_video.c b/sdl2/src/video/nds/nds_video.c
+--- a/sdl2/src/video/nds/nds_video.c	2026-12-18 09:34:19
++++ b/sdl2/src/video/nds/nds_video.c	2026-12-18 09:39:00
+@@ -379,6 +379,228 @@ TEST(sdl2_video, free_lcd_virtual_mem)
+ }
+ #endif
+ 
++#if defined(FUNKEY_LCD)
++/*
++ * FunKey video output (the trimui_smart build).
++ *
++ * The FunKey panel is a plain 320x240 RGB565 /dev/fb0 with no scaler layer,
++ * so every surface produced by the emulator core or by the UI has to be
++ * converted and written into the mapped framebuffer:
++ *
++ *   NDS_W   x NDS_H     (256x192) game screen, 1:1 at drt
++ *   NDS_Wx2 x NDS_Hx2   (512x384) hires screen, 1:2 decimation to 256x192
++ *   SCREEN_W x SCREEN_H (320x240) full screen surface, 1:1 at (0, 0)
++ *   LAYOUT_BG_W/H       (640x480) UI canvas, 1:2 decimation
++ *   anything else                 overlay (info/fps), 1:1 at drt
++ *
++ * The source format is taken from the pitch: 2 bytes per pixel is RGB565,
++ * 4 bytes per pixel is xRGB8888 (what the core uses on trimui_smart).
++ */
++static inline uint16_t funkey_xrgb_to_565(uint32_t v)
++{
++    return (uint16_t)(((v & 0x00f80000) >> 8) |
++                      ((v & 0x0000fc00) >> 5) |
++                      ((v & 0x000000f8) >> 3));
++}
++
++static int funkey_fb_blit(const void *pixels, int w, int h, int pitch, int dx, int dy, int step)
++{
++    int x = 0;
++    int y = 0;
++    int dw = 0;
++    int dh = 0;
++    int bpp = 0;
++    int stride = 0;
++    uint16_t *fb = NULL;
++    const uint16_t *s565 = (const uint16_t *)pixels;
++    const uint32_t *s888 = (const uint32_t *)pixels;
++
++    if ((pixels == NULL) || (w <= 0) || (h <= 0) || (pitch <= 0) || (step <= 0)) {
++        return -1;
++    }
++
++    fb = myvideo.fb.mem;
++    stride = myvideo.fb.line_len / 2;
++    if ((fb == NULL) || (stride <= 0)) {
++        return -1;
++    }
++
++    bpp = pitch / w;
++    dw = w / step;
++    dh = h / step;
++
++    if ((bpp != 2) && (bpp != 4)) {
++        error("unsupported source pitch (%d bytes per pixel)\n", bpp);
++        return -1;
++    }
++
++    /* Fast path: 1:1 RGB565 rows that stay completely inside the panel. */
++    if ((bpp == 2) && (step == 1) &&
++        (dx >= 0) && (dy >= 0) &&
++        ((dx + dw) <= myvideo.fb.panel_w) &&
++        ((dy + dh) <= myvideo.fb.panel_h))
++    {
++        for (y = 0; y < dh; y++) {
++            memcpy(fb + (((dy + y) * stride) + dx), s565 + (y * w), dw * sizeof(uint16_t));
++        }
++        return 0;
++    }
++
++    for (y = 0; y < dh; y++) {
++        int fy = dy + y;
++        int sy = y * step;
++
++        if ((fy < 0) || (fy >= myvideo.fb.panel_h)) {
++            continue;
++        }
++
++        for (x = 0; x < dw; x++) {
++            int fx = dx + x;
++            int sx = x * step;
++            uint16_t v = 0;
++
++            if ((fx < 0) || (fx >= myvideo.fb.panel_w)) {
++                continue;
++            }
++
++            if (bpp == 2) {
++                v = s565[(sy * w) + sx];
++            }
++            else {
++                v = funkey_xrgb_to_565(s888[(sy * w) + sx]);
++            }
++            fb[((fy * stride) + fx)] = v;
++        }
++    }
++
++    return 0;
++}
++
++static int funkey_fb_flush(const void *pixels, SDL_Rect srt, SDL_Rect drt, int pitch)
++{
++    int step = 1;
++    int dx = drt.x;
++    int dy = drt.y;
++
++    if ((pixels == NULL) || (srt.w <= 0) || (srt.h <= 0) || (pitch <= 0)) {
++        return -1;
++    }
++
++    if ((srt.w == LAYOUT_BG_W) && (srt.h == LAYOUT_BG_H) && (LAYOUT_BG_W > SCREEN_W)) {
++        /* The UI canvas is authored at 640x480, the panel only has 320x240. */
++        step = 2;
++        dx = 0;
++        dy = 0;
++    }
++    else if ((srt.w == SCREEN_W) && (srt.h == SCREEN_H)) {
++        dx = 0;
++        dy = 0;
++    }
++    else if ((srt.w == NDS_Wx2) && (srt.h == NDS_Hx2)) {
++        /* Hires screens are stored at 2x and shown at their native size. */
++        step = 2;
++    }
++
++    trace(
++        "funkey flush srt(%d,%d,%d,%d) drt(%d,%d,%d,%d) pitch=%d, step=%d\n",
++        srt.x, srt.y, srt.w, srt.h,
++        dx, dy, drt.w, drt.h,
++        pitch, step
++    );
++
++    return funkey_fb_blit(pixels, srt.w, srt.h, pitch, dx, dy, step);
++}
++
++static int funkey_lcd_init(void)
++{
++    struct fb_var_screeninfo vi;
++    struct fb_fix_screeninfo fi;
++    uint32_t size = 0;
++
++    trace("call %s()\n", __func__);
++
++    memset(&vi, 0, sizeof(vi));
++    memset(&fi, 0, sizeof(fi));
++
++    myvideo.fb.fd = open("/dev/fb0", O_RDWR);
++    if (myvideo.fb.fd < 0) {
++        fatal("failed to open /dev/fb0\n");
++        return -1;
++    }
++
++    if ((ioctl(myvideo.fb.fd, FBIOGET_VSCREENINFO, &vi) < 0) ||
++        (ioctl(myvideo.fb.fd, FBIOGET_FSCREENINFO, &fi) < 0))
++    {
++        fatal("failed to query /dev/fb0\n");
++        close(myvideo.fb.fd);
++        myvideo.fb.fd = -1;
++        return -1;
++    }
++
++    trace(
++        "fb0 %dx%d, %dbpp, line=%d, smem=%d\n",
++        vi.xres, vi.yres, vi.bits_per_pixel, fi.line_length, fi.smem_len
++    );
++
++    if ((vi.bits_per_pixel != 16) || (fi.line_length <= 0)) {
++        fatal("unsupported framebuffer (%dbpp), 16bpp RGB565 is required\n", vi.bits_per_pixel);
++        close(myvideo.fb.fd);
++        myvideo.fb.fd = -1;
++        return -1;
++    }
++
++    size = fi.smem_len;
++    if (size < (uint32_t)(fi.line_length * vi.yres)) {
++        size = fi.line_length * vi.yres;
++    }
++
++    myvideo.fb.var_info = vi;
++    myvideo.fb.fix_info = fi;
++    myvideo.fb.line_len = fi.line_length;
++    myvideo.fb.panel_w = vi.xres;
++    myvideo.fb.panel_h = vi.yres;
++    myvideo.fb.mem_size = size;
++    myvideo.fb.mem = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, myvideo.fb.fd, 0);
++    if (myvideo.fb.mem == MAP_FAILED) {
++        fatal("failed to mmap /dev/fb0\n");
++        myvideo.fb.mem = NULL;
++        close(myvideo.fb.fd);
++        myvideo.fb.fd = -1;
++        return -1;
++    }
++    memset(myvideo.fb.mem, 0, size);
++
++    if ((myconfig.layout.mode.sel != LAYOUT_MODE_N2) &&
++        (myconfig.layout.mode.sel != LAYOUT_MODE_N3))
++    {
++        myconfig.layout.mode.sel = LAYOUT_MODE_N2;
++    }
++
++    alloc_lcd_virtual_mem();
++
++    return 0;
++}
++
++static int funkey_lcd_quit(void)
++{
++    trace("call %s()\n", __func__);
++
++    if (myvideo.fb.mem) {
++        munmap(myvideo.fb.mem, myvideo.fb.mem_size);
++        myvideo.fb.mem = NULL;
++    }
++
++    if (myvideo.fb.fd > 0) {
++        close(myvideo.fb.fd);
++        myvideo.fb.fd = -1;
++    }
++
++    free_lcd_virtual_mem();
++
++    return 0;
++}
++#endif
++
+ #if defined(MIYOO_FLIP) || defined(GKD_PIXEL2) || defined(GKD_MINIPLUS) || defined(TRIMUI_BRICK) || defined(UT)
+ static int get_cpu_core_state(int idx)
+ {
+@@ -3689,6 +3911,10 @@ static int init_lcd(void)
+ 
+     trace("call %s()\n", __func__);
+ 
++#if defined(FUNKEY_LCD)
++    return funkey_lcd_init();
++#endif
++
+ #if !defined(UT)
+     myvideo.fb.fd = open("/dev/fb0", O_RDWR);
+     if (myvideo.fb.fd < 0) {
+@@ -3804,12 +4030,16 @@ static int quit_lcd(void)
+ static int quit_lcd(void)
+ #endif
+ {
+-#if !defined(UT)
++#if !defined(UT) && !defined(FUNKEY_LCD)
+     uint32_t args[4] = { 0, (uintptr_t)&myvideo.gfx.disp, 1, 0 };
+ #endif
+ 
+     trace("call %s()\n", __func__);
+ 
++#if defined(FUNKEY_LCD)
++    return funkey_lcd_quit();
++#endif
++
+ #if !defined(UT)
+     myvideo.gfx.buf.enable = 0;
+     myvideo.gfx.disp.enable = 0;
+@@ -3853,6 +4083,11 @@ int resize_disp(void)
+ 
+ int resize_disp(void)
+ {
++#if defined(FUNKEY_LCD)
++    /* No scaler layer on the FunKey, the layout is applied while flushing. */
++    trace("call %s()\n", __func__);
++    return 0;
++#else
+ #if !defined(UT)
+     int r = 0;
+     uint32_t args[4] = { 0, (uintptr_t)&myvideo.gfx.buf, 1, 0 };
+@@ -3875,6 +4110,7 @@ int resize_disp(void)
+ #endif
+ 
+     return 0;
++#endif
+ }
+ 
+ #if defined(UT)
+@@ -4146,9 +4382,11 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
+     int cur_filter = myconfig.filter;
+ #endif
+ 
++#if !defined(FUNKEY_LCD)
+     int cur_mode_sel = myconfig.layout.mode.sel;
++#endif
+ 
+-#if defined(TRIMUI_SMART)
++#if defined(TRIMUI_SMART) && !defined(FUNKEY_LCD)
+     int x = 0;
+     int y = 0;
+     int sw = srt.w;
+@@ -4528,6 +4766,9 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
+ #endif
+ 
+ #if defined(TRIMUI_SMART)
++#if defined(FUNKEY_LCD)
++    return funkey_fb_flush(pixels, srt, drt, pitch);
++#else
+     if ((pitch / srt.w) != 4) {
+         error("only support in ARGB8888 format\n");
+         return -1;
+@@ -4645,6 +4886,7 @@ int flush_lcd(int id, const void *pixels, SDL_Rect srt
+         return -1;
+     }
+ #endif
++#endif
+ 
+ #if defined(MIYOO_MINI)
+     myvideo.gfx.src.surf.phyAddr = NULL;
+@@ -5283,7 +5525,7 @@ static int flip_lcd(void)
+ 
+ static int flip_lcd(void)
+ {
+-#if defined(TRIMUI_SMART)
++#if defined(TRIMUI_SMART) && !defined(FUNKEY_LCD)
+     int r = 0;
+ #endif
+ 
+@@ -5357,7 +5599,7 @@ static int flip_lcd(void)
+     myvideo.fb.var_info.yoffset ^= SCREEN_H;
+ #endif
+ 
+-#if defined(TRIMUI_SMART)
++#if defined(TRIMUI_SMART) && !defined(FUNKEY_LCD)
+     myvideo.gfx.buf.info.fb.addr[0] = (uintptr_t)((uint32_t *)myvideo.gfx.ion.padd + (SCREEN_W * SCREEN_H * myvideo.fb.flip));
+     myvideo.gfx.mem[OVL_V_TOP_LADD0 >> 2] = myvideo.gfx.buf.info.fb.addr[0];
+     ioctl(myvideo.fb.fd, FBIO_WAITFORVSYNC, &r);
+@@ -5991,6 +6233,22 @@ static int load_bg_image(void)
+ #endif
+ 
+ #if defined(TRIMUI_SMART)
++#if defined(FUNKEY_LCD)
++        /*
++         * The wallpaper is a 640x480 surface like the rest of the UI, the
++         * FunKey panel only has 320x240, so it is decimated on the fly.
++         */
++        funkey_fb_blit(
++            myvideo.layout.bg->pixels,
++            myvideo.layout.bg->w,
++            myvideo.layout.bg->h,
++            myvideo.layout.bg->pitch,
++            0,
++            0,
++            ((myvideo.layout.bg->w == LAYOUT_BG_W) &&
++             (myvideo.layout.bg->h == LAYOUT_BG_H)) ? 2 : 1
++        );
++#else
+         int x = 0;
+         int y = 0;
+         int z = 0;
+@@ -6010,6 +6268,7 @@ static int load_bg_image(void)
+             }
+         }
+         ioctl(myvideo.fb.fd, FBIO_WAITFORVSYNC, &z);
++#endif
+ #endif
+     }
+ 
+diff -uprN a/sdl2/src/video/nds/nds_video.h b/sdl2/src/video/nds/nds_video.h
+--- a/sdl2/src/video/nds/nds_video.h	2026-12-18 09:34:19
++++ b/sdl2/src/video/nds/nds_video.h	2026-12-18 09:34:29
+@@ -108,6 +108,17 @@ typedef enum {
+ #define ION_H           NDS_Hx2
+ #endif
+ 
++/*
++ * The trimui_smart target is used as the carrier for FunKey hardware.
++ * Panel geometry and keypad codes are identical, but the FunKey exposes a
++ * plain RGB565 /dev/fb0 and has neither an ion allocator nor a disp/scaler
++ * layer.  Building with -DTRIMUI_SMART enables this switch by default;
++ * define TRIMUI_SMART_NATIVE_LCD to keep the original ion/disp output.
++ */
++#if defined(TRIMUI_SMART) && !defined(UT) && !defined(TRIMUI_SMART_NATIVE_LCD)
++#define FUNKEY_LCD      1
++#endif
++
+ #if defined(FXTEC_QX1000)
+ #define WL_WIN_W        1080
+ #define WL_WIN_H        2160
+@@ -361,6 +372,13 @@ typedef struct {
+ 
+ #if defined(TRIMUI_SMART)
+         int flip;
++#if defined(FUNKEY_LCD)
++        int line_len;
++        int panel_w;
++        int panel_h;
++        uint32_t mem_size;
++        uint16_t *mem;
++#endif
+ #endif
+     } fb;
+ 
