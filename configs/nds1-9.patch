@@ -309,7 +309,30 @@
  #include <dirent.h>
  #include <linux/input.h>
  
-@@ -1387,7 +1388,7 @@
+@@ -40,12 +41,22 @@
+     SDLK_DOWN,          // DOWN
+     SDLK_LEFT,          // LEFT
+     SDLK_RIGHT,         // RIGHT
++#if defined(FUNKEY_LCD)
++    // funkey: the pad codes the core expects, same set the mmiyoo build used.
++    SDLK_SPACE,         // A
++    SDLK_LCTRL,         // B
++    SDLK_LSHIFT,        // X
++    SDLK_LALT,          // Y
++    SDLK_e,             // L1
++    SDLK_t,             // R1
++#else
+     SDLK_RETURN,        // A
+     SDLK_ESCAPE,        // B
+     SDLK_LSHIFT,        // X
+     SDLK_LALT,          // Y
+     SDLK_PAGEUP,        // L1
+     SDLK_PAGEDOWN,      // R1
++#endif
+     SDLK_TAB,           // L2
+     SDLK_BACKSPACE,     // R2
+     SDLK_RCTRL,         // SELECT
+@@ -1387,7 +1398,7 @@
  }
  #endif
  
@@ -318,11 +341,9 @@
  static int handle_trimui_special_key(void)
  {
      int r = 0;
-@@ -1642,7 +1643,148 @@
- TEST(sdl2_event, handle_touch_event)
- {
+@@ -1644,7 +1655,148 @@
  }
-+#endif
+ #endif
  #endif
 +
 +#if defined(FUNKEY_LCD)
@@ -361,7 +382,7 @@
 +        if (fd < 0) {
 +            continue;
 +        }
-+
+ 
 +        if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) < 0) {
 +            close(fd);
 +            continue;
@@ -464,10 +485,12 @@
 +    trace("funkey key code=%d, value=%d\n", e->code, e->value);
 +    return 1;
 +}
- #endif
- 
++#endif
++
  int input_handler(void *data)
-@@ -1655,11 +1797,19 @@
+ {
+     int rk = 0;
+@@ -1655,11 +1807,19 @@
      trace("call %s()\n", __func__);
  
  #if !defined(UT)
@@ -487,7 +510,7 @@
  #endif
  
  #if defined(MOTO_XT897) || defined(FXTEC_QX1000)
-@@ -1695,6 +1845,8 @@
+@@ -1695,6 +1855,8 @@
          rk = get_flip_key_code(&ev);
  #elif defined(TRIMUI_BRICK) || defined(UT)
          rk = get_brick_key_code(&ev);
@@ -496,7 +519,7 @@
  #else
          rk = get_input_key_code(myevent.fd, &ev);
  #endif
-@@ -1712,7 +1864,7 @@
+@@ -1712,7 +1874,7 @@
              handle_hotkey();
          }
  
@@ -505,7 +528,7 @@
          handle_trimui_special_key();
  #endif
  
-@@ -1784,7 +1936,7 @@
+@@ -1784,7 +1946,7 @@
  #endif
  #endif
  
@@ -514,7 +537,7 @@
      myevent.cust_key.gpio = NULL;
      myevent.cust_key.fd = open("/dev/mem", O_RDWR);
      if (myevent.cust_key.fd > 0) {
-@@ -1861,7 +2013,7 @@
+@@ -1861,7 +2023,7 @@
      }
  #endif
  
@@ -523,7 +546,7 @@
      if (myevent.cust_key.fd > 0) {
          uint32_t *p = (uint32_t *)(myevent.cust_key.mem + 0x800 + (0x24 * 6) + 0x04);
  
-@@ -1998,6 +2150,81 @@
+@@ -1998,6 +2160,81 @@
              if (raw_event) {
                  trace("input bit=0x%x, pressed=%d\n", cc, pressed);
                  update_raw_input_statue(cc, pressed);
@@ -605,7 +628,126 @@
              }
              else {
                  trace("send code[%d]=0x%04x, pressed=%d\n", cc, nds_key_code[cc], pressed);
-@@ -2304,6 +2531,27 @@
+@@ -2276,7 +2513,107 @@
+ {
+     pump_event(NULL);
+     TEST_PASS();
++}
++#endif
++
++#if defined(FUNKEY_LCD)
++// the core turns sdl events into nds buttons through a table kept at
++// system+0x85880 (8 bytes per entry, first word is the button mask):
++//   key   -> index ((sym>>22)&768)|(sym&0xff)
++//   pad   -> index 0x400|((which&3)<<8)|button
++// it is filled from the detected pad at startup, and funkey has none, so the
++// lookup always returns 0 and every press is dropped. fill the slots we feed
++// ourselves, right before the core polls.
++#define FUNKEY_BIND_OFFSET      0x85880
++#define FUNKEY_BIND_SLOTS       0x800
++
++static uint32_t funkey_bind_bit(int cc)
++{
++    // only the dpad goes through key events: the key slot for a and start
++    // collide (both SDLK_RETURN), the pad slots do not.
++    switch (cc) {
++    case KEY_BIT_UP:        return NDS_KEY_BIT_UP;
++    case KEY_BIT_DOWN:      return NDS_KEY_BIT_DOWN;
++    case KEY_BIT_LEFT:      return NDS_KEY_BIT_LEFT;
++    case KEY_BIT_RIGHT:     return NDS_KEY_BIT_RIGHT;
++    default:                return 0;
++    }
++}
++
++static uint32_t funkey_pad_button(int cc)
++{
++    switch (cc) {
++    case KEY_BIT_A:         return 0;
++    case KEY_BIT_B:         return 1;
++    case KEY_BIT_X:         return 2;
++    case KEY_BIT_Y:         return 3;
++    case KEY_BIT_L1:        return 4;
++    case KEY_BIT_R1:        return 5;
++    case KEY_BIT_SELECT:    return 6;
++    case KEY_BIT_START:     return 7;
++    default:                return 0xffffffffu;
++    }
+ }
++
++static void funkey_bind_table(uintptr_t p)
++{
++    static int cnt = 0;
++    volatile uint32_t *tbl = NULL;
++    uint32_t sys = 0;
++    int cc = 0;
++
++    if (!p) {
++        return;
++    }
++
++    sys = *(uint32_t *)(p + 4);
++    if ((sys < 0x10000) || (sys >= 0xb0000000u) || (sys & 3)) {
++        return;
++    }
++
++    tbl = (volatile uint32_t *)(sys + FUNKEY_BIND_OFFSET);
++
++    if (cnt < 3) {
++        int i = 0;
++        int nz = 0;
++
++        for (i = 0; i < FUNKEY_BIND_SLOTS; i++) {
++            uint32_t v = tbl[i * 2];
++
++            if (v) {
++                if (nz < 12) {
++                    fprintf(stderr, "[NDS] bind[0x%03x]=0x%x f1=0x%x\n", i, v, tbl[i * 2 + 1]);
++                }
++                nz++;
++            }
++        }
++        fprintf(stderr, "[NDS] bind base=%p nonzero=%d\n", (void *)tbl, nz);
++        cnt++;
++    }
++
++    for (cc = 0; cc <= KEY_BIT_LAST; cc++) {
++        uint32_t sym = (uint32_t)nds_key_code[cc];
++        uint32_t bit = funkey_bind_bit(cc);
++        uint32_t btn = funkey_pad_button(cc);
++        uint32_t idx = 0;
++
++        if (!bit) {
++            continue;
++        }
++
++        idx = ((sym >> 22) & 768) | (sym & 0xFF);
++        if ((idx < FUNKEY_BIND_SLOTS) && (tbl[idx * 2] == 0)) {
++            tbl[idx * 2] = bit;
++        }
++
++        if (btn != 0xffffffffu) {
++            idx = 0x400 | btn;
++            if (tbl[idx * 2] == 0) {
++                tbl[idx * 2] = bit;
++            }
++        }
++    }
++}
+ #endif
+ 
+ void prehook_platform_get_input(uintptr_t p)
+@@ -2290,6 +2627,10 @@
+ 
+     trace("call %s(p=%p)\n", __func__, input);
+ 
++#if defined(FUNKEY_LCD)
++    funkey_bind_table(p);
++#endif
++
+     if (myvideo.menu.sdl2.enable) {
+         send_key_to_menu();
+     }
+@@ -2304,6 +2645,27 @@
          }
      }
  
@@ -643,10 +785,11 @@
  #include <sys/mman.h>
  #include <sys/time.h>
  #include <sys/time.h>
-@@ -354,32 +355,204 @@
+@@ -353,33 +354,228 @@
+     TEST_PASS();
  }
  #endif
- #endif
++#endif
 +
 +#if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
 +#define FUNKEY_PCM_DEV      "/dev/snd/pcmC0D0p"
@@ -696,8 +839,9 @@
 +    fk_pcm_uframes_t boundary;
 +    unsigned char reserved[56];
 +};
- 
++
 +#define FK_HW_PARAM_FIRST_MASK      0
++#define FK_HW_PARAM_ACCESS          0
 +#define FK_HW_PARAM_FORMAT          1
 +#define FK_HW_PARAM_SUBFORMAT       2
 +#define FK_HW_PARAM_FIRST_INTERVAL  8
@@ -707,6 +851,7 @@
 +#define FK_HW_PARAM_PERIODS         15
 +#define FK_HW_PARAM_BUFFER_SIZE     17
 +
++#define FK_ACCESS_RW_INTERLEAVED    0
 +#define FK_FORMAT_S16_LE            2
 +#define FK_SUBFORMAT_STD            0
 +#define FK_TSTAMP_NONE              0
@@ -729,12 +874,51 @@
 +
 +// funkey: no OSS in the funkey kernel, so talk to the alsa pcm node
 +// directly. same numeric format the core asks for: s16_le / 44100 / 2ch.
-+static int funkey_alsa_pcm_open(void)
++static int funkey_alsa_setup(int fd, unsigned int period, unsigned int periods)
 +{
 +    struct fk_pcm_hw_params hp;
 +    struct fk_pcm_sw_params sp;
-+    int fd = -1;
 +    int r = 0;
++
++    memset(&hp, 0, sizeof(hp));
++    funkey_mask_set(&hp.masks[FK_HW_PARAM_ACCESS - FK_HW_PARAM_FIRST_MASK], FK_ACCESS_RW_INTERLEAVED);
++    funkey_mask_set(&hp.masks[FK_HW_PARAM_FORMAT - FK_HW_PARAM_FIRST_MASK], FK_FORMAT_S16_LE);
++    funkey_mask_set(&hp.masks[FK_HW_PARAM_SUBFORMAT - FK_HW_PARAM_FIRST_MASK], FK_SUBFORMAT_STD);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_CHANNELS - FK_HW_PARAM_FIRST_INTERVAL], SND_CHANNELS);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_RATE - FK_HW_PARAM_FIRST_INTERVAL], SND_FREQ);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_PERIOD_SIZE - FK_HW_PARAM_FIRST_INTERVAL], period);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_PERIODS - FK_HW_PARAM_FIRST_INTERVAL], periods);
++    funkey_ival_set(&hp.intervals[FK_HW_PARAM_BUFFER_SIZE - FK_HW_PARAM_FIRST_INTERVAL], period * periods);
++
++    r = ioctl(fd, FK_IOCTL_HW_PARAMS, &hp);
++    if (r < 0) {
++        fprintf(stderr, "[NDS] pcm hw_params(-1) period=%u periods=%u errno=%d\n", period, periods, errno);
++        return -1;
++    }
++
++    memset(&sp, 0, sizeof(sp));
++    sp.tstamp_mode = FK_TSTAMP_NONE;
++    sp.period_step = 1;
++    sp.avail_min = period;
++    sp.start_threshold = period;
++    sp.stop_threshold = period * periods;
++    sp.silence_threshold = 0;
++
++    r = ioctl(fd, FK_IOCTL_SW_PARAMS, &sp);
++    fprintf(stderr, "[NDS] pcm sw_params=%d errno=%d\n", r, errno);
++
++    r = ioctl(fd, FK_IOCTL_PREPARE);
++    fprintf(stderr, "[NDS] pcm prepare=%d errno=%d\n", r, errno);
++
++    return 0;
++}
++
++static int funkey_alsa_pcm_open(void)
++{
++    static const unsigned int period[] = { 2048, 1024, 4096, 512 };
++    static const unsigned int periods[] = { 4, 4, 2, 8 };
++    int fd = -1;
++    int i = 0;
 +
 +    fd = open(FUNKEY_PCM_DEV, O_WRONLY | O_CLOEXEC);
 +    if (fd <= 0) {
@@ -744,44 +928,26 @@
 +
 +    fprintf(stderr, "[NDS] pcm open \"%s\"\n", FUNKEY_PCM_DEV);
 +
-+    memset(&hp, 0, sizeof(hp));
-+    funkey_mask_set(&hp.masks[FK_HW_PARAM_FORMAT - FK_HW_PARAM_FIRST_MASK], FK_FORMAT_S16_LE);
-+    funkey_mask_set(&hp.masks[FK_HW_PARAM_SUBFORMAT - FK_HW_PARAM_FIRST_MASK], FK_SUBFORMAT_STD);
-+    funkey_ival_set(&hp.intervals[FK_HW_PARAM_CHANNELS - FK_HW_PARAM_FIRST_INTERVAL], SND_CHANNELS);
-+    funkey_ival_set(&hp.intervals[FK_HW_PARAM_RATE - FK_HW_PARAM_FIRST_INTERVAL], SND_FREQ);
-+    funkey_ival_set(&hp.intervals[FK_HW_PARAM_PERIOD_SIZE - FK_HW_PARAM_FIRST_INTERVAL], SND_PERIOD);
-+    funkey_ival_set(&hp.intervals[FK_HW_PARAM_PERIODS - FK_HW_PARAM_FIRST_INTERVAL], (SND_SAMPLES / SND_PERIOD));
-+    funkey_ival_set(&hp.intervals[FK_HW_PARAM_BUFFER_SIZE - FK_HW_PARAM_FIRST_INTERVAL], SND_SAMPLES);
-+
-+    r = ioctl(fd, FK_IOCTL_HW_PARAMS, &hp);
-+    fprintf(stderr, "[NDS] pcm hw_params=%d errno=%d\n", r, errno);
-+    if (r < 0) {
-+        close(fd);
-+        return -1;
++    for (i = 0; i < (int)(sizeof(period) / sizeof(period[0])); i++) {
++        if (funkey_alsa_setup(fd, period[i], periods[i]) == 0) {
++            fprintf(stderr, "[NDS] pcm ready period=%u periods=%u\n", period[i], periods[i]);
++            return fd;
++        }
 +    }
 +
-+    memset(&sp, 0, sizeof(sp));
-+    sp.tstamp_mode = FK_TSTAMP_NONE;
-+    sp.period_step = 1;
-+    sp.avail_min = SND_PERIOD;
-+    sp.start_threshold = SND_PERIOD;
-+    sp.stop_threshold = SND_SAMPLES;
-+    sp.silence_threshold = 0;
-+    r = ioctl(fd, FK_IOCTL_SW_PARAMS, &sp);
-+    fprintf(stderr, "[NDS] pcm sw_params=%d errno=%d\n", r, errno);
++    close(fd);
 +
-+    r = ioctl(fd, FK_IOCTL_PREPARE);
-+    fprintf(stderr, "[NDS] pcm prepare=%d errno=%d\n", r, errno);
-+
-+    return fd;
++    return -1;
 +}
 +
-+// a pcm node in blocking mode can return EPIPE on underrun; re-prepare
-+// and retry once so a single glitch does not kill the audio path.
 +static ssize_t funkey_pcm_write(int fd, const void *buf, size_t len)
 +{
 +    static int fails = 0;
 +    ssize_t r = 0;
++
++    if (fd <= 0) {
++        return -1;
++    }
 +
 +    r = write(fd, buf, len);
 +    if (r < 0) {
@@ -798,8 +964,8 @@
 +
 +    return r;
 +}
-+#endif
-+
+ #endif
+ 
  #if defined(UT) || defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
  static int open_dsp(void)
  {
@@ -812,10 +978,8 @@
      if (dsp_fd > 0) {
          close(dsp_fd);
 +        dsp_fd = -1;
-     }
- 
--    dsp_fd = open(DSP_DEV, O_WRONLY);
--    if (dsp_fd < 0) {
++    }
++
 +    for (i = 0; i < (int)(sizeof(dev) / sizeof(dev[0])); i++) {
 +        dsp_fd = open(dev[i], O_WRONLY);
 +        if (dsp_fd > 0) {
@@ -823,8 +987,10 @@
 +            break;
 +        }
 +        fprintf(stderr, "[NDS] no \"%s\"\n", dev[i]);
-+    }
-+
+     }
+ 
+-    dsp_fd = open(DSP_DEV, O_WRONLY);
+-    if (dsp_fd < 0) {
 +    if (dsp_fd <= 0) {
 +#if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
 +        dsp_fd = funkey_alsa_pcm_open();
@@ -850,7 +1016,7 @@
  
      return 0;
  }
-@@ -694,7 +867,7 @@
+@@ -694,7 +890,7 @@
  #endif
  
  #if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
@@ -859,7 +1025,7 @@
  #endif
  
  #if defined(FXTEC_QX1000) || defined(MOTO_XT897)
-@@ -1031,7 +1204,7 @@
+@@ -1031,7 +1227,7 @@
  #endif
  
  #if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
