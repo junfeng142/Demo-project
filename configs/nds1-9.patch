@@ -300,7 +300,7 @@
          int y = 0;
          int z = 0;
 --- a/sdl2/src/video/nds/nds_event.c	2026-12-18 11:59:47
-+++ b/sdl2/src/video/nds/nds_event.c	2026-12-18 12:13:59
++++ b/sdl2/src/video/nds/nds_event.c	2026-12-18 12:38:19
 @@ -6,6 +6,7 @@
  #include <unistd.h>
  #include <fcntl.h>
@@ -318,10 +318,11 @@
  static int handle_trimui_special_key(void)
  {
      int r = 0;
-@@ -1644,7 +1645,148 @@
+@@ -1643,6 +1644,147 @@
+ {
  }
  #endif
- #endif
++#endif
 +
 +#if defined(FUNKEY_LCD)
 +// funkey: the keypad is not always registered as /dev/input/event0,
@@ -370,7 +371,7 @@
 +                score += 1;
 +            }
 +        }
- 
++
 +        memset(name, 0, sizeof(name));
 +        ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name);
 +        fprintf(stderr, "[NDS] %s \"%s\", matched keys=%d\n", path, name, score);
@@ -462,11 +463,9 @@
 +    trace("funkey key code=%d, value=%d\n", e->code, e->value);
 +    return 1;
 +}
-+#endif
-+
+ #endif
+ 
  int input_handler(void *data)
- {
-     int rk = 0;
 @@ -1655,11 +1797,19 @@
      trace("call %s()\n", __func__);
  
@@ -523,10 +522,45 @@
      if (myevent.cust_key.fd > 0) {
          uint32_t *p = (uint32_t *)(myevent.cust_key.mem + 0x800 + (0x24 * 6) + 0x04);
  
-@@ -2304,6 +2456,27 @@
+@@ -1998,6 +2150,31 @@
+             if (raw_event) {
+                 trace("input bit=0x%x, pressed=%d\n", cc, pressed);
+                 update_raw_input_statue(cc, pressed);
++#if defined(FUNKEY_LCD)
++                // funkey: the drastic core polls SDL keyboard state for the
++                // pad, so the raw path has to push the SDL key as well.
++                {
++                    SDL_Scancode funkey_sc = SDL_GetScancodeFromKey(nds_key_code[cc]);
++                    static int funkey_push_cnt = 0;
++
++                    if (funkey_push_cnt < 12) {
++                        fprintf(
++                            stderr,
++                            "[NDS] push bit=%d key=0x%x sc=%d pressed=%d\n",
++                            cc,
++                            (unsigned)nds_key_code[cc],
++                            (int)funkey_sc,
++                            pressed
++                        );
++                        funkey_push_cnt++;
++                    }
++
++                    SDL_SendKeyboardKey(
++                        pressed ? SDL_PRESSED : SDL_RELEASED,
++                        funkey_sc
++                    );
++                }
++#endif
+             }
+             else {
+                 trace("send code[%d]=0x%04x, pressed=%d\n", cc, nds_key_code[cc], pressed);
+@@ -2301,8 +2478,29 @@
          }
-     }
- 
+         else if (myevent.mode == NDS_TOUCH_MODE) {
+             send_touch_event(1);
++        }
++    }
++
 +#if defined(FUNKEY_LCD)
 +    {
 +        static int funkey_hook_cnt = 0;
@@ -544,13 +578,12 @@
 +                p ? input->button_status : 0xffffffffu
 +            );
 +            funkey_hook_cnt++;
-+        }
-+    }
+         }
+     }
 +#endif
-+
+ 
      if (pre_key_bits != myevent.input.button_status) {
          pre_key_bits = myevent.input.button_status;
-         if (p) {
 --- a/alsa/snd.c	2026-12-18 12:02:21
 +++ b/alsa/snd.c	2026-12-18 12:13:55
 @@ -358,28 +358,42 @@
