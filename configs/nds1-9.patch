@@ -300,7 +300,7 @@
          int y = 0;
          int z = 0;
 --- a/sdl2/src/video/nds/nds_event.c	2026-12-18 11:59:47
-+++ b/sdl2/src/video/nds/nds_event.c	2026-12-18 12:38:19
++++ b/sdl2/src/video/nds/nds_event.c	2026-12-18 12:56:33
 @@ -6,6 +6,7 @@
  #include <unistd.h>
  #include <fcntl.h>
@@ -318,11 +318,12 @@
  static int handle_trimui_special_key(void)
  {
      int r = 0;
-@@ -1643,6 +1644,147 @@
+@@ -1642,7 +1643,148 @@
+ TEST(sdl2_event, handle_touch_event)
  {
  }
- #endif
 +#endif
+ #endif
 +
 +#if defined(FUNKEY_LCD)
 +// funkey: the keypad is not always registered as /dev/input/event0,
@@ -522,7 +523,7 @@
      if (myevent.cust_key.fd > 0) {
          uint32_t *p = (uint32_t *)(myevent.cust_key.mem + 0x800 + (0x24 * 6) + 0x04);
  
-@@ -1998,6 +2150,31 @@
+@@ -1998,6 +2150,81 @@
              if (raw_event) {
                  trace("input bit=0x%x, pressed=%d\n", cc, pressed);
                  update_raw_input_statue(cc, pressed);
@@ -549,18 +550,65 @@
 +                        pressed ? SDL_PRESSED : SDL_RELEASED,
 +                        funkey_sc
 +                    );
++
++                    // the core polls sdl events and maps the pad from the
++                    // joystick side (xbox default layout), so feed that too.
++                    {
++                        static Uint8 funkey_hat = 0;
++                        SDL_Event funkey_ev;
++                        int funkey_btn = -1;
++                        int funkey_dir = 0;
++
++                        switch (cc) {
++                        case KEY_BIT_A:      funkey_btn = 0; break;
++                        case KEY_BIT_B:      funkey_btn = 1; break;
++                        case KEY_BIT_X:      funkey_btn = 2; break;
++                        case KEY_BIT_Y:      funkey_btn = 3; break;
++                        case KEY_BIT_L1:     funkey_btn = 4; break;
++                        case KEY_BIT_R1:     funkey_btn = 5; break;
++                        case KEY_BIT_SELECT: funkey_btn = 6; break;
++                        case KEY_BIT_START:  funkey_btn = 7; break;
++                        case KEY_BIT_UP:     funkey_dir = SDL_HAT_UP;    break;
++                        case KEY_BIT_DOWN:   funkey_dir = SDL_HAT_DOWN;  break;
++                        case KEY_BIT_LEFT:   funkey_dir = SDL_HAT_LEFT;  break;
++                        case KEY_BIT_RIGHT:  funkey_dir = SDL_HAT_RIGHT; break;
++                        default: break;
++                        }
++
++                        SDL_zero(funkey_ev);
++
++                        if (funkey_btn >= 0) {
++                            funkey_ev.type = pressed ? SDL_JOYBUTTONDOWN : SDL_JOYBUTTONUP;
++                            funkey_ev.jbutton.which = 0;
++                            funkey_ev.jbutton.button = (Uint8)funkey_btn;
++                            funkey_ev.jbutton.state = pressed ? SDL_PRESSED : SDL_RELEASED;
++                            SDL_PushEvent(&funkey_ev);
++                        }
++
++                        if (funkey_dir) {
++                            if (pressed) {
++                                funkey_hat |= (Uint8)funkey_dir;
++                            }
++                            else {
++                                funkey_hat &= (Uint8)(~funkey_dir);
++                            }
++
++                            funkey_ev.type = SDL_JOYHATMOTION;
++                            funkey_ev.jhat.which = 0;
++                            funkey_ev.jhat.hat = 0;
++                            funkey_ev.jhat.value = funkey_hat;
++                            SDL_PushEvent(&funkey_ev);
++                        }
++                    }
 +                }
 +#endif
              }
              else {
                  trace("send code[%d]=0x%04x, pressed=%d\n", cc, nds_key_code[cc], pressed);
-@@ -2301,8 +2478,29 @@
+@@ -2304,6 +2531,27 @@
          }
-         else if (myevent.mode == NDS_TOUCH_MODE) {
-             send_touch_event(1);
-+        }
-+    }
-+
+     }
+ 
 +#if defined(FUNKEY_LCD)
 +    {
 +        static int funkey_hook_cnt = 0;
@@ -578,15 +626,138 @@
 +                p ? input->button_status : 0xffffffffu
 +            );
 +            funkey_hook_cnt++;
-         }
-     }
++        }
++    }
 +#endif
- 
++
      if (pre_key_bits != myevent.input.button_status) {
          pre_key_bits = myevent.input.button_status;
+         if (p) {
 --- a/alsa/snd.c	2026-12-18 12:02:21
-+++ b/alsa/snd.c	2026-12-18 12:13:55
-@@ -358,28 +358,42 @@
++++ b/alsa/snd.c	2026-12-18 12:52:27
+@@ -21,6 +21,8 @@
+ #include <alsa/pcm.h>
+ #include <linux/rtc.h>
+ #include <linux/soundcard.h>
++#include <linux/sound/asound.h>
++#include <errno.h>
+ #include <sys/mman.h>
+ #include <sys/time.h>
+ #include <sys/time.h>
+@@ -354,32 +356,161 @@
+ }
+ #endif
+ #endif
++
++#if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
++#define FUNKEY_PCM_DEV      "/dev/snd/pcmC0D0p"
++
++static void funkey_mask_set(struct snd_mask *m, unsigned int v)
++{
++    m->bits[v / 32] |= (1u << (v % 32));
++}
++
++static void funkey_ival_set(struct snd_interval *i, unsigned int v)
++{
++    i->min = v;
++    i->max = v;
++    i->integer = 1;
++}
++
++// funkey: no OSS in the funkey kernel, so talk to the ALSA pcm node
++// directly. same numeric format the core asks for: s16_le / 44100 / 2ch.
++static int funkey_alsa_pcm_open(void)
++{
++    struct snd_pcm_hw_params hp;
++    struct snd_pcm_sw_params sp;
++    int fd = -1;
++    int r = 0;
+ 
++    fd = open(FUNKEY_PCM_DEV, O_WRONLY | O_CLOEXEC);
++    if (fd <= 0) {
++        fprintf(stderr, "[NDS] no \"%s\"\n", FUNKEY_PCM_DEV);
++        return -1;
++    }
++
++    fprintf(stderr, "[NDS] pcm open \"%s\"\n", FUNKEY_PCM_DEV);
++
++    memset(&hp, 0, sizeof(hp));
++    funkey_mask_set(
++        &hp.masks[SNDRV_PCM_HW_PARAM_FORMAT - SNDRV_PCM_HW_PARAM_FIRST_MASK],
++        SNDRV_PCM_FORMAT_S16_LE
++    );
++    funkey_mask_set(
++        &hp.masks[SNDRV_PCM_HW_PARAM_SUBFORMAT - SNDRV_PCM_HW_PARAM_FIRST_MASK],
++        SNDRV_PCM_SUBFORMAT_STD
++    );
++    funkey_ival_set(
++        &hp.intervals[SNDRV_PCM_HW_PARAM_CHANNELS - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
++        SND_CHANNELS
++    );
++    funkey_ival_set(
++        &hp.intervals[SNDRV_PCM_HW_PARAM_RATE - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
++        SND_FREQ
++    );
++    funkey_ival_set(
++        &hp.intervals[SNDRV_PCM_HW_PARAM_PERIOD_SIZE - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
++        SND_PERIOD
++    );
++    funkey_ival_set(
++        &hp.intervals[SNDRV_PCM_HW_PARAM_PERIODS - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
++        (SND_SAMPLES / SND_PERIOD)
++    );
++    funkey_ival_set(
++        &hp.intervals[SNDRV_PCM_HW_PARAM_BUFFER_SIZE - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL],
++        SND_SAMPLES
++    );
++
++    r = ioctl(fd, SNDRV_PCM_IOCTL_HW_PARAMS, &hp);
++    fprintf(stderr, "[NDS] pcm hw_params=%d errno=%d\n", r, errno);
++    if (r < 0) {
++        close(fd);
++        return -1;
++    }
++
++    memset(&sp, 0, sizeof(sp));
++    sp.tstamp_mode = SNDRV_PCM_TSTAMP_NONE;
++    sp.period_step = 1;
++    sp.avail_min = SND_PERIOD;
++    sp.start_threshold = SND_PERIOD;
++    sp.stop_threshold = SND_SAMPLES;
++    sp.silence_threshold = 0;
++    r = ioctl(fd, SNDRV_PCM_IOCTL_SW_PARAMS, &sp);
++    fprintf(stderr, "[NDS] pcm sw_params=%d errno=%d\n", r, errno);
++
++    r = ioctl(fd, SNDRV_PCM_IOCTL_PREPARE);
++    fprintf(stderr, "[NDS] pcm prepare=%d errno=%d\n", r, errno);
++
++    return fd;
++}
++
++// a pcm node in blocking mode can return EPIPE on underrun; re-prepare
++// and retry once so a single glitch does not kill the audio path.
++static ssize_t funkey_pcm_write(int fd, const void *buf, size_t len)
++{
++    static int fails = 0;
++    ssize_t r = 0;
++
++    r = write(fd, buf, len);
++    if (r < 0) {
++        if (fails < 3) {
++            fprintf(stderr, "[NDS] pcm write errno=%d len=%u\n", errno, (unsigned)len);
++            fails++;
++        }
++
++        if (errno == EPIPE) {
++            ioctl(fd, SNDRV_PCM_IOCTL_PREPARE);
++            r = write(fd, buf, len);
++        }
++    }
++
++    return r;
++}
++#endif
++
  #if defined(UT) || defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
  static int open_dsp(void)
  {
@@ -613,6 +784,12 @@
 +    }
 +
 +    if (dsp_fd <= 0) {
++#if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
++        dsp_fd = funkey_alsa_pcm_open();
++        if (dsp_fd > 0) {
++            return 0;
++        }
++#endif
          error("failed to open \"%s\" device\n", DSP_DEV);
          return -1;
      }
@@ -631,3 +808,21 @@
  
      return 0;
  }
+@@ -694,7 +825,7 @@
+ #endif
+ 
+ #if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
+-                write(dsp_fd, mypcm.buf, mypcm.len);
++                funkey_pcm_write(dsp_fd, mypcm.buf, mypcm.len);
+ #endif
+ 
+ #if defined(FXTEC_QX1000) || defined(MOTO_XT897)
+@@ -1031,7 +1162,7 @@
+ #endif
+ 
+ #if defined(TRIMUI_SMART) || defined(TRIMUI_BRICK)
+-    write(dsp_fd, audio, audio->buffer_index * SND_CHANNELS);
++    funkey_pcm_write(dsp_fd, audio, audio->buffer_index * SND_CHANNELS);
+ #endif
+ 
+ #if defined(MIYOO_MINI)
