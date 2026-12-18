@@ -1,4 +1,4 @@
-name: phoneme-opk Build
+name: nds1-9-opk Build
 
 on:
   workflow_dispatch:
@@ -47,8 +47,8 @@ jobs:
     - name: Load custom configuration
       run: |
         [ -e $CONFIG_FILE ] && mv $CONFIG_FILE $PKG_NAME/.config
-        mv configs/nds.patch $PKG_NAME
-        cd $PKG_NAME && patch -p1 < nds.patch
+        mv configs/nds1-9.patch $PKG_NAME
+        cd $PKG_NAME && patch -p1 < nds1-9.patch
 
     - name: Compile the firmware
       id: compile
