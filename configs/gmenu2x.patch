@@ -1,6 +1,6 @@
-diff -uprN a/Chinese (CN) b/Chinese (CN)
---- a/Chinese (CN)	1970-01-01 08:00:00
-+++ b/Chinese (CN)	2026-11-30 12:40:44
+diff -uprN c/Chinese (CN) d/Chinese (CN)
+--- c/Chinese (CN)	1970-01-01 08:00:00
++++ d/Chinese (CN)	2026-12-29 21:29:23
 @@ -0,0 +1,126 @@
 +Launch an application=启动应用程序
 +Configure GMenu2X's options=配置GMenu2X的选项
@@ -128,9 +128,9 @@ diff -uprN a/Chinese (CN) b/Chinese (CN)
 +L, R: Change section=L, R: 切换界面
 +SELECT: Show contextual menu=SELECT: 显示上下文菜单
 +START: Show options menu=START: 显示选项菜单
-diff -uprN a/build.sh b/build.sh
---- a/build.sh	1970-01-01 08:00:00
-+++ b/build.sh	2026-11-30 11:53:49
+diff -uprN c/build.sh d/build.sh
+--- c/build.sh	1970-01-01 08:00:00
++++ d/build.sh	2026-12-29 21:29:23
 @@ -0,0 +1,6 @@
 +#!/bin/bash
 +
@@ -138,9 +138,9 @@ diff -uprN a/build.sh b/build.sh
 +CMAKE_ARGS="-DSCREEN_WIDTH=320 -DSCREEN_HEIGHT=240 -DSCREEN_DEPTH=16 -DCMAKE_TOOLCHAIN_FILE=/opt/FunKey-sdk-2.3.0/share/buildroot/toolchainfile.cmake ${CMAKE_ARGS}"
 +cmake $CMAKE_ARGS .
 +make
-diff -uprN a/buildopts.h.cmakein b/buildopts.h.cmakein
---- a/buildopts.h.cmakein	2026-11-30 11:36:23
-+++ b/buildopts.h.cmakein	2026-11-30 11:53:49
+diff -uprN c/buildopts.h.cmakein d/buildopts.h.cmakein
+--- c/buildopts.h.cmakein	2026-12-29 21:24:52
++++ d/buildopts.h.cmakein	2026-12-29 21:29:23
 @@ -1,7 +1,7 @@
  #ifndef GMENU2X_BUILDOPTS_H
  #define GMENU2X_BUILDOPTS_H
@@ -150,9 +150,9 @@ diff -uprN a/buildopts.h.cmakein b/buildopts.h.cmakein
  #define GMENU2X_CARD_ROOT "@CARD_ROOT@"
  
  #endif /* GMENU2X_BUILDOPTS_H */
-diff -uprN a/src/contextmenu.cpp b/src/contextmenu.cpp
---- a/src/contextmenu.cpp	2026-11-30 11:36:23
-+++ b/src/contextmenu.cpp	2026-11-30 11:53:49
+diff -uprN c/src/contextmenu.cpp d/src/contextmenu.cpp
+--- c/src/contextmenu.cpp	2026-12-29 21:24:52
++++ d/src/contextmenu.cpp	2026-12-29 21:29:23
 @@ -82,7 +82,7 @@ ContextMenu::ContextMenu(GMenu2X &gmenu2x, Menu &menu)
  	for (auto option : options) {
  		w = std::max(w, font.getTextWidth(option->text));
@@ -162,9 +162,9 @@ diff -uprN a/src/contextmenu.cpp b/src/contextmenu.cpp
  	const int h = (font.getLineSpacing() + 2) * options.size() + 8;
  	box = {
  		static_cast<Sint16>((gmenu2x.width() - w) / 2),
-diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
---- a/src/funkeymenu.cpp	2026-11-30 11:36:23
-+++ b/src/funkeymenu.cpp	2026-11-30 19:31:18
+diff -uprN c/src/funkeymenu.cpp d/src/funkeymenu.cpp
+--- c/src/funkeymenu.cpp	2026-12-29 21:24:52
++++ d/src/funkeymenu.cpp	2026-12-29 21:29:23
 @@ -1,4 +1,6 @@
  #include "funkeymenu.h"
 +#include "gmenu2x.h"
@@ -544,18 +544,19 @@ diff -uprN a/src/funkeymenu.cpp b/src/funkeymenu.cpp
  		}
  
  		/// --------- Handle Scroll effect ---------
-diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
---- a/src/gmenu2x.cpp	2026-11-30 11:36:23
-+++ b/src/gmenu2x.cpp	2026-11-30 12:40:48
-@@ -58,6 +58,7 @@
+diff -uprN c/src/gmenu2x.cpp d/src/gmenu2x.cpp
+--- c/src/gmenu2x.cpp	2026-12-29 21:24:52
++++ d/src/gmenu2x.cpp	2026-12-29 21:29:23
+@@ -58,6 +58,8 @@
  #include <fstream>
  #include <algorithm>
  #include <system_error>
 +#include <ctime>
++#include <map>
  
  #include <stdlib.h>
  #include <unistd.h>
-@@ -76,7 +77,7 @@
+@@ -76,7 +78,7 @@
  #define DEFAULT_FONT_SIZE 12
  
  #ifndef DEFAULT_FALLBACK_FONTS
@@ -564,7 +565,19 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  #endif
  
  using namespace std;
-@@ -241,7 +242,7 @@ GMenu2X::GMenu2X() : input(*this), sc(this)
+@@ -84,6 +86,11 @@ static string gmenu2x_home;
+ static GMenu2X *app;
+ static string gmenu2x_home;
+ 
++#ifdef HAVE_LIBOPK
++/* Defined near mainLoop(); declared here because the constructor uses it. */
++static void scanCardPackages(Menu *menu, bool recordOnly);
++#endif
++
+ // Note: Keep this in sync with the enum!
+ static const char *colorNames[NUM_COLORS] = {
+ 	"topBarBg",
+@@ -241,7 +248,7 @@ GMenu2X::GMenu2X() : input(*this), sc(this)
  	usbnet = samba = inet = web = false;
  	useSelectionPng = false;
  
@@ -573,7 +586,19 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  
  	/* Do not clear the screen on exit.
  	 * This may require an SDL patch available at
-@@ -326,8 +327,11 @@ GMenu2X::GMenu2X() : input(*this), sc(this)
+@@ -316,6 +323,11 @@ GMenu2X::GMenu2X() : input(*this), sc(this)
+ 
+ 	initMenu();
+ 
++#ifdef HAVE_LIBOPK
++	/* The menu has just read the packages, only remember their state. */
++	scanCardPackages(nullptr, true);
++#endif
++
+ #ifdef ENABLE_INOTIFY
+ 	monitor = new MediaMonitor(GMENU2X_CARD_ROOT, menu.get());
+ #endif
+@@ -326,8 +338,11 @@ GMenu2X::GMenu2X() : input(*this), sc(this)
  
      // Init FunkeyMenu
      FunkeyMenu::init( *this );
@@ -586,7 +611,7 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  }
  
  GMenu2X::~GMenu2X() {
-@@ -424,7 +428,7 @@ void GMenu2X::initMenu() {
+@@ -424,7 +439,7 @@ void GMenu2X::initMenu() {
  
  	// Add action links in the applications section.
  	auto appIdx = menu->sectionNamed("applications");
@@ -595,7 +620,7 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  			bind(&GMenu2X::explorer, this),
  			tr["Launch an application"],
  			"skin:icons/explorer.png");
-@@ -523,7 +527,8 @@ void GMenu2X::readConfig(string conffile) {
+@@ -523,7 +538,8 @@ void GMenu2X::readConfig(string conffile) {
  		confStr["skin"] = "Default";
  
  	evalIntConf( confInt, "outputLogs", 0, 0,1 );
@@ -605,7 +630,80 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  	evalIntConf( confInt, "buttonRepeatRate", 10, 0, 20 );
  	evalIntConf( confInt, "videoBpp", 32, 16, 32 );
  
-@@ -745,41 +750,86 @@ void GMenu2X::showSettings() {
+@@ -619,6 +635,46 @@ void GMenu2X::writeTmp(int selelem, const string &sele
+ 	}
+ }
+ 
++#ifdef HAVE_LIBOPK
++/* The OPK packages on the card are read once, at start-up.  Remember the
++ * modification time of every folder that was read, so that coming back from
++ * the FunKey menu does not have to open every package again (on a card full of
++ * OPKs that took several seconds).  A folder is only read again when its
++ * contents really changed, e.g. after apps were copied over USB. */
++static std::map<std::string, time_t> packageDirMtimes;
++
++static void scanCardPackages(Menu *menu, bool recordOnly)
++{
++	DIR *dirp = opendir(GMENU2X_CARD_ROOT);
++	if (dirp) {
++		struct dirent *dptr;
++		while ((dptr = readdir(dirp))) {
++			if (dptr->d_type != DT_DIR)
++				continue;
++
++			if (!strcmp(dptr->d_name, ".") || !strcmp(dptr->d_name, ".."))
++				continue;
++
++			const string path = (string) GMENU2X_CARD_ROOT "/" + dptr->d_name;
++
++			struct stat st;
++			if (stat(path.c_str(), &st) != 0)
++				continue;
++
++			map<string, time_t>::iterator it = packageDirMtimes.find(path);
++			const bool known = it != packageDirMtimes.end();
++			if (!recordOnly && known && it->second == st.st_mtime)
++				continue;
++
++			if (!recordOnly)
++				menu->openPackagesFromDir(path);
++			packageDirMtimes[path] = st.st_mtime;
++		}
++		closedir(dirp);
++	}
++}
++#endif
++
+ void GMenu2X::mainLoop() {
+ 	// Recover last session
+ 	readTmp();
+@@ -671,22 +727,9 @@ void GMenu2X::mainLoop() {
+ 					button = InputManager::QUIT;
+ 				}
+ #ifdef HAVE_LIBOPK
+-				{
+-					DIR *dirp = opendir(GMENU2X_CARD_ROOT);
+-					if (dirp) {
+-						struct dirent *dptr;
+-						while ((dptr = readdir(dirp))) {
+-							if (dptr->d_type != DT_DIR)
+-								continue;
+-
+-							if (!strcmp(dptr->d_name, ".") || !strcmp(dptr->d_name, ".."))
+-								continue;
+-
+-							menu.get()->openPackagesFromDir((string) GMENU2X_CARD_ROOT "/" + dptr->d_name );
+-						}
+-						closedir(dirp);
+-					}
+-				}
++				/* Only read the folders whose contents changed, so that
++				 * closing the FunKey menu returns instantly. */
++				scanCardPackages(menu.get(), false);
+ #endif
+ 			}
+ 
+@@ -745,41 +788,86 @@ void GMenu2X::showSettings() {
  	encodings.push_back("NTSC");
  	encodings.push_back("PAL");
  
@@ -700,9 +798,9 @@ diff -uprN a/src/gmenu2x.cpp b/src/gmenu2x.cpp
  
  		if (lang == "English") lang = "";
  		if (lang != tr.lang()) {
-diff -uprN a/src/gmenu2x.h b/src/gmenu2x.h
---- a/src/gmenu2x.h	2026-03-18 21:04:44
-+++ b/src/gmenu2x.h	2026-11-30 11:57:58
+diff -uprN c/src/gmenu2x.h d/src/gmenu2x.h
+--- c/src/gmenu2x.h	2026-12-29 21:24:52
++++ d/src/gmenu2x.h	2026-12-29 21:29:23
 @@ -147,7 +147,7 @@ class GMenu2X { (public)
  		return std::make_pair(top, s->height() - top - bottom);
  	}
@@ -712,9 +810,9 @@ diff -uprN a/src/gmenu2x.h b/src/gmenu2x.h
  	InputManager input;
  #ifdef ENABLE_CPUFREQ
  	Cpu cpu;
-diff -uprN a/src/inputmanager.cpp b/src/inputmanager.cpp
---- a/src/inputmanager.cpp	2026-03-18 21:04:44
-+++ b/src/inputmanager.cpp	2026-11-30 11:58:27
+diff -uprN c/src/inputmanager.cpp d/src/inputmanager.cpp
+--- c/src/inputmanager.cpp	2026-12-29 21:24:52
++++ d/src/inputmanager.cpp	2026-12-29 21:29:23
 @@ -292,7 +292,7 @@ bool InputManager::getButton(Button *button, bool wait
  		return false;
  
@@ -724,9 +822,9 @@ diff -uprN a/src/inputmanager.cpp b/src/inputmanager.cpp
  
  	return true;
  }
-diff -uprN a/src/menu.cpp b/src/menu.cpp
---- a/src/menu.cpp	2026-11-30 11:36:23
-+++ b/src/menu.cpp	2026-11-30 11:53:49
+diff -uprN c/src/menu.cpp d/src/menu.cpp
+--- c/src/menu.cpp	2026-12-29 21:24:52
++++ d/src/menu.cpp	2026-12-29 21:29:23
 @@ -171,7 +171,7 @@ void Menu::updateSectionTextSurfaces() {
  	const auto &font = *gmenu2x.font;
  	section_text_surfaces.resize(sections.size());
@@ -736,9 +834,9 @@ diff -uprN a/src/menu.cpp b/src/menu.cpp
  }
  
  void Menu::calcSectionRange(int &leftSection, int &rightSection) {
-diff -uprN a/src/powersaver.cpp b/src/powersaver.cpp
---- a/src/powersaver.cpp	2026-03-18 21:04:44
-+++ b/src/powersaver.cpp	2026-11-30 12:40:36
+diff -uprN c/src/powersaver.cpp d/src/powersaver.cpp
+--- c/src/powersaver.cpp	2026-12-29 21:24:52
++++ d/src/powersaver.cpp	2026-12-29 21:29:23
 @@ -2,14 +2,41 @@
  #include "debug.h"
  
@@ -822,9 +920,9 @@ diff -uprN a/src/powersaver.cpp b/src/powersaver.cpp
  	}
  	screenState = state;
  }
-diff -uprN a/src/powersaver.h b/src/powersaver.h
---- a/src/powersaver.h	2026-03-18 21:04:44
-+++ b/src/powersaver.h	2026-11-30 12:40:24
+diff -uprN c/src/powersaver.h d/src/powersaver.h
+--- c/src/powersaver.h	2026-12-29 21:24:52
++++ d/src/powersaver.h	2026-12-29 21:29:23
 @@ -28,6 +28,7 @@ class PowerSaver { (private)
  	bool screenState;
  	unsigned int screenTimeout;
@@ -833,9 +931,9 @@ diff -uprN a/src/powersaver.h b/src/powersaver.h
  	SDL_TimerID screenTimer;
  
  	friend Uint32 screenTimerCallback(Uint32 timeout, void *d);
-diff -uprN a/src/selector.cpp b/src/selector.cpp
---- a/src/selector.cpp	2026-11-30 11:36:23
-+++ b/src/selector.cpp	2026-11-30 11:53:49
+diff -uprN c/src/selector.cpp d/src/selector.cpp
+--- c/src/selector.cpp	2026-12-29 21:24:52
++++ d/src/selector.cpp	2026-12-29 21:29:23
 @@ -117,7 +117,7 @@ int Selector::exec(int startSelection) {
  				string path = screendir + trimExtension(fl[selected]) + ".png";
  				auto screenshot = OffscreenSurface::loadImage(path, false);
@@ -845,9 +943,9 @@ diff -uprN a/src/selector.cpp b/src/selector.cpp
  				}
  			}
  
-diff -uprN a/src/surface.cpp b/src/surface.cpp
---- a/src/surface.cpp	2026-11-30 11:36:23
-+++ b/src/surface.cpp	2026-11-30 11:53:49
+diff -uprN c/src/surface.cpp d/src/surface.cpp
+--- c/src/surface.cpp	2026-12-29 21:24:52
++++ d/src/surface.cpp	2026-12-29 21:29:23
 @@ -61,6 +61,50 @@ ostream& operator<<(ostream& os, RGBAColor const& colo
  	return os;
  }
@@ -899,9 +997,9 @@ diff -uprN a/src/surface.cpp b/src/surface.cpp
  
  // Surface:
  
-diff -uprN a/src/surface.h b/src/surface.h
---- a/src/surface.h	2026-11-30 11:36:23
-+++ b/src/surface.h	2026-11-30 11:53:49
+diff -uprN c/src/surface.h d/src/surface.h
+--- c/src/surface.h	2026-12-29 21:24:52
++++ d/src/surface.h	2026-12-29 21:29:23
 @@ -79,6 +79,7 @@ class Surface { (public)
  	SDL_Surface *getSurface() {
  		return raw;
@@ -910,9 +1008,9 @@ diff -uprN a/src/surface.h b/src/surface.h
  
  protected:
  	Surface(SDL_Surface *raw) : raw(raw) {}
-diff -uprN a/src/utilities.cpp b/src/utilities.cpp
---- a/src/utilities.cpp	2026-03-18 21:04:44
-+++ b/src/utilities.cpp	2026-11-30 11:58:33
+diff -uprN c/src/utilities.cpp d/src/utilities.cpp
+--- c/src/utilities.cpp	2026-12-29 21:24:52
++++ d/src/utilities.cpp	2026-12-29 21:29:23
 @@ -239,8 +239,8 @@ void request_repaint()
  
  void request_repaint()

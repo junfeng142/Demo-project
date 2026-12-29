@@ -1,6 +1,6 @@
-diff -ruN a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launcher.cpp
---- a/RetroFE/Source/Execute/Launcher.cpp	2026-12-17 21:44:40
-+++ b/RetroFE/Source/Execute/Launcher.cpp	2026-12-17 21:44:41
+diff -urN a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launcher.cpp
+--- a/RetroFE/Source/Execute/Launcher.cpp	2026-12-29 19:03:18
++++ b/RetroFE/Source/Execute/Launcher.cpp	2026-12-29 19:03:19
 @@ -165,6 +165,78 @@
      return res;
  }
@@ -80,9 +80,9 @@ diff -ruN a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launche
  std::string Launcher::replaceVariables(std::string str,
                                         std::string itemFilePath,
                                         std::string itemName,
-diff -ruN a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher.h
---- a/RetroFE/Source/Execute/Launcher.h	2026-12-17 21:44:40
-+++ b/RetroFE/Source/Execute/Launcher.h	2026-12-17 21:44:41
+diff -urN a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher.h
+--- a/RetroFE/Source/Execute/Launcher.h	2026-12-29 19:03:18
++++ b/RetroFE/Source/Execute/Launcher.h	2026-12-29 19:03:19
 @@ -26,6 +26,7 @@
  public:
      Launcher(Configuration &c);
@@ -91,9 +91,9 @@ diff -ruN a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher.
  
  private:
      std::string replaceString(
-diff -ruN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp
---- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-17 21:44:40
-+++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-17 21:44:41
+diff -urN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp
+--- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-29 19:03:18
++++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-29 19:03:19
 @@ -27,7 +27,6 @@
  #include <iostream>
  #include <algorithm>
@@ -1408,9 +1408,9 @@ diff -ruN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Retr
 +    
      return false;
  }
-diff -ruN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h
---- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-17 21:44:40
-+++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-17 21:44:41
+diff -urN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h
+--- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-29 19:03:18
++++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-29 19:03:19
 @@ -38,6 +38,7 @@
      void reloadTexture( );
      void reloadTexture( bool previousItem );
@@ -1428,9 +1428,9 @@ diff -ruN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/RetroF
 +    int                      renderedWidth_;  // 渲染宽度
 +    int                      renderedHeight_; // 渲染高度
  };
-diff -ruN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source/Graphics/Component/ScrollingList.cpp
---- a/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-17 21:44:40
-+++ b/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-17 21:44:41
+diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source/Graphics/Component/ScrollingList.cpp
+--- a/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-29 19:03:18
++++ b/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-29 19:03:19
 @@ -23,6 +23,7 @@
  #include "../Animate/TweenTypes.h"
  #include "../Font.h"
@@ -1563,9 +1563,9 @@ diff -ruN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source
  
      for ( unsigned int i = 0; i < components_.size(  ); ++i )
      {
-diff -ruN a/RetroFE/Source/Graphics/Component/ScrollingList.h b/RetroFE/Source/Graphics/Component/ScrollingList.h
---- a/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-17 21:44:40
-+++ b/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-17 21:44:41
+diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.h b/RetroFE/Source/Graphics/Component/ScrollingList.h
+--- a/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-29 19:03:18
++++ b/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-29 19:03:19
 @@ -27,6 +27,7 @@
  
  class Configuration;
@@ -1596,9 +1596,9 @@ diff -ruN a/RetroFE/Source/Graphics/Component/ScrollingList.h b/RetroFE/Source/G
 +    float   listScrollEndTime_;
  
  };
-diff -ruN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/Component/Text.h
---- a/RetroFE/Source/Graphics/Component/Text.h	2026-12-17 21:44:40
-+++ b/RetroFE/Source/Graphics/Component/Text.h	2026-12-17 21:44:41
+diff -urN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/Component/Text.h
+--- a/RetroFE/Source/Graphics/Component/Text.h	2026-12-29 19:03:18
++++ b/RetroFE/Source/Graphics/Component/Text.h	2026-12-29 19:03:19
 @@ -37,10 +37,29 @@
      void     deInitializeFonts( );
      void     initializeFonts( );
@@ -1629,10 +1629,19 @@ diff -ruN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/C
 +    float        listClipHeight();
 +    SDL_Surface* renderedText_;
  };
-diff -ruN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
---- a/RetroFE/Source/Menu/MenuMode.cpp	2026-12-17 21:44:40
-+++ b/RetroFE/Source/Menu/MenuMode.cpp	2026-12-17 21:44:41
-@@ -23,27 +23,27 @@
+diff -urN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
+--- a/RetroFE/Source/Menu/MenuMode.cpp	2026-12-29 19:03:18
++++ b/RetroFE/Source/Menu/MenuMode.cpp	2026-12-29 21:05:44
+@@ -2,6 +2,8 @@
+ #include "../Utility/Utils.h"
+ #include <iostream>
+ #include "../SDL.h"
++#include <cstring>
++#include "../Utility/Log.h"
+ #include "../Utility/Utils.h"
+ 
+ /// -------------- DEFINES --------------
+@@ -23,27 +25,27 @@
  #define MENU_ERROR_PRINTF(...)
  #endif //MENU_ERROR
  
@@ -1669,7 +1678,334 @@ diff -ruN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  
  #define GRAY_MAIN_R                 85
  #define GRAY_MAIN_G                 85
-@@ -473,8 +473,8 @@
+@@ -94,7 +96,15 @@
+ Configuration *MenuMode::config = NULL;
+ int MenuMode::savestate_slot = 0;
+ int MenuMode::indexChooseLayout = 0;
++int MenuMode::language = MENU_LANG_EN;
++////------ Menu language (read from the FunKey launcher config) and screen blanking ------
++#define GMENU2X_CONF_FILE_REL_PATH      "FunKey/.gmenu2x/gmenu2x.conf"
++#define MENU_SCREEN_IDLE_BLANK_TIME_MS  45000
+ 
++static uint32_t menu_idle_start_ms = 0;
++static bool     menu_screen_dimmed = false;
++static int      menu_brightness_saved = -1;
++
+ /// USB stuff
+ int usb_data_connected = 0;
+ int usb_sharing = 0;
+@@ -139,6 +149,9 @@
+ 	/// ------ Save config pointer ------
+ 	config = &c;
+ 
++	/// ------ Load the saved menu language (before the zones get drawn) ------
++	load_language();
++
+ 	/// ------ Init menu zones ------
+ 	init_menu_zones();
+ 
+@@ -231,6 +244,204 @@
+ }
+ 
+ 
++////------ Backlight helpers, same "brightness" command the brightness menu uses ------
++static int menu_brightness_get( )
++{
++	int value = -1;
++	FILE *fp = popen(SHELL_CMD_BRIGHTNESS_GET, "r");
++
++	if(fp == NULL){
++		return -1;
++	}
++
++	char res[32];
++	memset(res, 0, sizeof(res));
++
++	if(fgets(res, sizeof(res)-1, fp)){
++		value = atoi(res);
++	}
++
++	pclose(fp);
++
++	if(value < 0 || value > 100){
++		value = -1;
++	}
++
++	return value;
++}
++
++static void menu_brightness_set( int value )
++{
++	if(value < 0){
++		value = 0;
++	}
++
++	if(value > 100){
++		value = 100;
++	}
++
++	char shell_cmd[64];
++	sprintf(shell_cmd, "%s %d", SHELL_CMD_BRIGHTNESS_SET, value);
++	system(shell_cmd);
++}
++
++////------ English or Chinese text, depending on the selected language ------
++static const char * menu_str( int lang, const char * en, const char * zh )
++{
++	return (lang == MENU_LANG_ZH) ? zh : en;
++}
++
++////------ Any key press in the menu keeps the screen alive, returns true when the screen was off ------
++static bool menu_note_activity( )
++{
++	bool woke = false;
++
++	menu_idle_start_ms = SDL_GetTicks();
++
++	if(menu_screen_dimmed){
++		menu_screen_dimmed = false;
++		menu_brightness_set((menu_brightness_saved >= 0) ? menu_brightness_saved : 50);
++		Logger::write(Logger::ZONE_INFO, "MenuMode", "Menu backlight restored");
++		woke = true;
++	}
++
++	return woke;
++}
++
++////------ Blank the screen when the menu is left untouched for a while ------
++static void menu_update_idle( uint32_t now_ms )
++{
++	if(menu_screen_dimmed){
++		return;
++	}
++
++	if((now_ms - menu_idle_start_ms) < MENU_SCREEN_IDLE_BLANK_TIME_MS){
++		return;
++	}
++
++	menu_brightness_saved = menu_brightness_get( );
++	menu_screen_dimmed = true;
++	menu_brightness_set(0);
++	Logger::write(Logger::ZONE_INFO, "MenuMode", "Menu backlight set to 0 after being idle");
++}
++
++////------ Case insensitive search, used to spot "Chinese (CN)" in the launcher config ------
++static bool menu_contains_chinese( const char * txt )
++{
++	static const char keyword[] = "chinese";
++	int match = 0;
++
++	for(const char *cur = txt; *cur != '\0'; cur++){
++		char c = *cur;
++
++		if(c >= 'A' && c <= 'Z'){
++			c = (char)(c - 'A' + 'a');
++		}
++
++		if(c == keyword[match]){
++			match++;
++			if(keyword[match] == '\0'){
++				return true;
++			}
++		}
++		else{
++			match = (c == keyword[0]) ? 1 : 0;
++		}
++	}
++
++	return false;
++}
++
++////------ Read "lang=" from one gmenu2x.conf, returns -1 when the file or the key is missing ------
++static int menu_read_gmenu2x_conf( const std::string &path )
++{
++	FILE *fp = fopen(path.c_str(), "r");
++
++	if(fp == NULL){
++		return -1;
++	}
++
++	char line[512];
++	int lang = -1;
++
++	while(fgets(line, sizeof(line)-1, fp)){
++		char *cur = line;
++
++		while(*cur == ' ' || *cur == '\t'){
++			cur++;
++		}
++
++		if(strncmp(cur, "lang", 4) != 0){
++			continue;
++		}
++
++		char *eq = strchr(cur, '=');
++
++		if(eq == NULL){
++			continue;
++		}
++
++		lang = menu_contains_chinese(eq+1) ? MENU_LANG_ZH : MENU_LANG_EN;
++		break;
++	}
++
++	fclose(fp);
++
++	return lang;
++}
++
++////------ Only two launcher config locations are looked at: $HOME/.gmenu2x and /mnt/FunKey/.gmenu2x ------
++static int menu_read_system_language( )
++{
++	const char *home = getenv("HOME");
++	std::string paths[2];
++	int nb_paths = 0;
++
++	if((home != NULL) && (home[0] != '\0')){
++		paths[nb_paths++] = Utils::combinePath(home, ".gmenu2x/gmenu2x.conf");
++	}
++
++	paths[nb_paths++] = "/mnt/FunKey/.gmenu2x/gmenu2x.conf";
++
++	for(int i=0; i < nb_paths; i++){
++		int lang = menu_read_gmenu2x_conf(paths[i]);
++
++		if(lang >= 0){
++			Logger::write(Logger::ZONE_INFO, "MenuMode",
++					std::string("Menu language ") + ((lang == MENU_LANG_ZH) ? "zh" : "en") + " from " + paths[i]);
++			return lang;
++		}
++	}
++
++	Logger::write(Logger::ZONE_INFO, "MenuMode", "No gmenu2x.conf found, menu language en");
++
++	return MENU_LANG_EN;
++}
++
++void MenuMode::load_language( )
++{
++	language = menu_read_system_language( );
++}
++
++const char * MenuMode::menu_title(ENUM_MENU_TYPE menu_type)
++{
++	bool zh = (language == MENU_LANG_ZH);
++
++	switch(menu_type){
++	case MENU_TYPE_VOLUME:       return zh ? "音量" : "VOLUME";
++	case MENU_TYPE_BRIGHTNESS:   return zh ? "背光" : "BRIGHTNESS";
++	case MENU_TYPE_SAVE:         return zh ? "存档" : "SAVE";
++	case MENU_TYPE_LOAD:         return zh ? "读档" : "LOAD";
++	case MENU_TYPE_ASPECT_RATIO: return zh ? "画面比例" : "ASPECT RATIO";
++	case MENU_TYPE_EXIT:         return zh ? "退出游戏" : "EXIT GAME";
++	case MENU_TYPE_USB:          return zh ? "挂载USB" : "MOUNT USB";
++	case MENU_TYPE_THEME:        return zh ? "设置主题" : "SET THEME";
++	case MENU_TYPE_LAUNCHER:     return zh ? "前端切换" : "SET LAUNCHER";
++	case MENU_TYPE_POWERDOWN:    return zh ? "关机" : "POWERDOWN";
++	default:                     return "";
++	}
++}
++
+ void MenuMode::add_menu_zone(ENUM_MENU_TYPE menu_type){
+ 	/// ------ Increase nb of menu zones -------
+ 	nb_menu_zones++;
+@@ -263,7 +474,7 @@
+ 	case MENU_TYPE_VOLUME:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_VOLUME\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "VOLUME", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_VOLUME), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -276,7 +487,7 @@
+ 	case MENU_TYPE_BRIGHTNESS:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_BRIGHTNESS\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "BRIGHTNESS", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_BRIGHTNESS), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -289,7 +500,7 @@
+ 	case MENU_TYPE_SAVE:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_SAVE\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "SAVE", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_SAVE), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -297,7 +508,7 @@
+ 	case MENU_TYPE_LOAD:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_LOAD\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "LOAD", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_LOAD), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -305,7 +516,7 @@
+ 	case MENU_TYPE_ASPECT_RATIO:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_ASPECT_RATIO\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "ASPECT RATIO", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_ASPECT_RATIO), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -313,7 +524,7 @@
+ 	case MENU_TYPE_EXIT:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_EXIT\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "EXIT GAME", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_EXIT), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -321,7 +532,7 @@
+ 	case MENU_TYPE_USB:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_USB\n");
+ 		/// ------ Text ------
+-		/*text_surface = TTF_RenderText_Blended(menu_title_font, "USB", text_color);
++		/*text_surface = TTF_RenderUTF8_Blended(menu_title_font, "USB", text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);*/
+@@ -329,7 +540,7 @@
+ 	case MENU_TYPE_THEME:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_THEME\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "SET THEME", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_THEME), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -337,12 +548,12 @@
+ 	case MENU_TYPE_LAUNCHER:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_LAUNCHER\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "SET LAUNCHER", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_LAUNCHER), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "GMENU2X", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, "GMENU2X", text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -350,7 +561,7 @@
+ 	case MENU_TYPE_POWERDOWN:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_POWERDOWN\n");
+ 		/// ------ Text ------
+-		text_surface = TTF_RenderText_Blended(menu_title_font, "POWERDOWN", text_color);
++		text_surface = TTF_RenderUTF8_Blended(menu_title_font, menu_title(MENU_TYPE_POWERDOWN), text_color);
+ 		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+@@ -473,8 +684,8 @@
  
  	/// --------- Setup Blit Window ----------
  	SDL_Rect menu_blit_window;
@@ -1680,7 +2016,7 @@ diff -ruN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  
  	/// --------- Blit prev menu Zone going away ----------
  	menu_blit_window.y = scroll;
-@@ -485,6 +485,7 @@
+@@ -485,6 +696,7 @@
  
  	/// --------- Blit new menu Zone going in (only during animations) ----------
  	if(scroll>0){
@@ -1688,7 +2024,7 @@ diff -ruN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  		menu_blit_window.y = SCREEN_VERTICAL_SIZE-scroll;
  		menu_blit_window.h = SCREEN_VERTICAL_SIZE;
  		if(SDL_BlitSurface(menu_zone_surfaces[menuItem], NULL, virtual_hw_screen, &menu_blit_window)){
-@@ -511,12 +512,12 @@
+@@ -511,31 +723,31 @@
  
  		switch(idx_menus[menuItem]){
  		case MENU_TYPE_VOLUME:
@@ -1703,7 +2039,186 @@ diff -ruN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  					width_progress_bar, height_progress_bar, brightness_percentage, 100/STEP_CHANGE_BRIGHTNESS);
  			break;
  
-@@ -758,6 +759,7 @@
+ 		case MENU_TYPE_SAVE:
+ 			/// ---- Write slot -----
+-			sprintf(text_tmp, "IN SLOT   < %d >", savestate_slot+1);
+-			text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++			sprintf(text_tmp, menu_str(language, "IN SLOT   < %d >", "存档位 < %d >"), savestate_slot+1);
++			text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 			text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 
+ 			if(menu_action){
+-				sprintf(text_tmp, "Saving...");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "Saving...", "保存中..."));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 			}
+ 			else{
+ 				if(menu_confirmation){
+-					sprintf(text_tmp, "Are you sure ?");
+-					text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++					sprintf(text_tmp, menu_str(language, "Are you sure ?", "你确定?"));
++					text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				}
+ 				else{
+ 					/// ---- Write current Save state ----
+@@ -548,20 +760,20 @@
+ 
+ 		case MENU_TYPE_LOAD:
+ 			/// ---- Write slot -----
+-			sprintf(text_tmp, "FROM SLOT   < %d >", savestate_slot+1);
+-			text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++			sprintf(text_tmp, menu_str(language, "FROM SLOT   < %d >", "读取位 < %d >"), savestate_slot+1);
++			text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 			text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 
+ 			if(menu_action){
+-				sprintf(text_tmp, "Loading...");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "Loading...", "加载中..."));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 			}
+ 			else{
+ 				if(menu_confirmation){
+-					sprintf(text_tmp, "Are you sure ?");
+-					text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++					sprintf(text_tmp, menu_str(language, "Are you sure ?", "你确定?"));
++					text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				}
+ 				else{
+ 					/// ---- Write current Load state ----
+@@ -574,7 +786,7 @@
+ 
+ 		case MENU_TYPE_ASPECT_RATIO:
+ 			sprintf(text_tmp, "<   %s   >", aspect_ratio_name[aspect_ratio]);
+-			text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++			text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 			text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + padding_y_from_center_menu_zone;
+ 			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+@@ -582,22 +794,27 @@
+ 
+ 		case MENU_TYPE_USB:
+ 			/// ---- Write slot -----
+-			sprintf(text_tmp, "%s USB", usb_sharing?"EJECT":"MOUNT");
+-			text_surface = TTF_RenderText_Blended(menu_title_font, text_tmp, text_color);
++			if(usb_sharing){
++				sprintf(text_tmp, "%s", (language == MENU_LANG_ZH) ? "断开USB" : "EJECT USB");
++			}
++			else{
++				sprintf(text_tmp, "%s", menu_title(MENU_TYPE_USB));
++			}
++			text_surface = TTF_RenderUTF8_Blended(menu_title_font, text_tmp, text_color);
+ 			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 			text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 
+ 			if(menu_action){
+-				sprintf(text_tmp, "in progress ...");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "in progress ...", "操作中..."));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 				text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+ 				SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 			}
+ 			else if(menu_confirmation){
+-				sprintf(text_tmp, "Are you sure ?");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "Are you sure ?", "你确定?"));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 				text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+ 				SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+@@ -618,21 +835,21 @@
+ 			}
+ 			sprintf(text_tmp, "< %s%s >", curLayoutName, dots?"...":"" );
+ 
+-			text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++			text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 			text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 
+ 			if(menu_action){
+-				sprintf(text_tmp, "In progress...");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "In progress...", "操作中..."));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 				text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+ 				SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 			}
+ 			else if(menu_confirmation){
+-				sprintf(text_tmp, "Are you sure ?");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "Are you sure ?", "你确定?"));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 				text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+ 				SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+@@ -641,15 +858,15 @@
+ 
+ 		case MENU_TYPE_LAUNCHER:
+ 			if(menu_action){
+-				sprintf(text_tmp, "In progress...");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "In progress...", "操作中..."));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 				text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+ 				SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 			}
+ 			else if(menu_confirmation){
+-				sprintf(text_tmp, "Are you sure ?");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "Are you sure ?", "你确定?"));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 				text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+ 				SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+@@ -659,16 +876,16 @@
+ 		case MENU_TYPE_EXIT:
+ 		case MENU_TYPE_POWERDOWN:
+ 			if(menu_action){
+-				sprintf(text_tmp, "Shutting down...");
+-				text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++				sprintf(text_tmp, menu_str(language, "Shutting down...", "关机..."));
++				text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 				text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 				text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+ 				SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 			}
+ 			else{
+ 				if(menu_confirmation){
+-					sprintf(text_tmp, "Are you sure ?");
+-					text_surface = TTF_RenderText_Blended(menu_info_font, text_tmp, text_color);
++					sprintf(text_tmp, menu_str(language, "Are you sure ?", "你确定?"));
++					text_surface = TTF_RenderUTF8_Blended(menu_info_font, text_tmp, text_color);
+ 					text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 					text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+ 					SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+@@ -719,6 +936,8 @@
+ 	char shell_cmd[100];
+ 	uint8_t menu_confirmation = 0;
+ 	stop_menu_loop = 0;
++	menu_screen_dimmed = false;
++	menu_idle_start_ms = SDL_GetTicks();
+ 	char fname[MAXPATHLEN];
+ 	indexChooseLayout = config->currentLayoutIdx_;
+ 	int returnCode = MENU_RETURN_OK;
+@@ -755,9 +974,14 @@
+ 					returnCode = MENU_RETURN_EXIT;
+ 					break;
+ 				case SDL_KEYDOWN:
++					if(menu_note_activity( )){
++						/// ---- The screen was blanked, draw the menu again ----
++						screen_refresh = 1;
++					}
  					switch (event.key.keysym.sym)
  					{
  					case SDLK_b:
@@ -1711,7 +2226,7 @@ diff -ruN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  						if(menu_confirmation){
  							/// ------ Reset menu confirmation ------
  							menu_confirmation = 0;
-@@ -946,7 +948,7 @@
+@@ -946,7 +1170,7 @@
  						break;
  
  					case SDLK_a:
@@ -1720,9 +2235,239 @@ diff -ruN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
  						if(idx_menus[menuItem] == MENU_TYPE_SAVE){
  							if(menu_confirmation){
  								MENU_DEBUG_PRINTF("Saving in slot %d\n", savestate_slot);
-diff -ruN a/build.sh b/build.sh
+@@ -1118,7 +1342,10 @@
+ 		}
+ 		prev_ms = SDL_GetTicks();
+ 
++		/// --------- Blank the backlight if the menu is left untouched ---------
++		menu_update_idle(cur_ms);
+ 
++
+ 		/// --------- Refresh screen
+ 		if(screen_refresh){
+ 			menu_screen_refresh(menuItem, prevItem, scroll, menu_confirmation, 0);
+@@ -1132,5 +1359,8 @@
+ 	if(SDL_EnableKeyRepeat(backup_key_repeat_delay, backup_key_repeat_interval)){
+ 		MENU_ERROR_PRINTF("ERROR with SDL_EnableKeyRepeat: %s\n", SDL_GetError());
+ 	}
++	/// ---- Never leave the menu with the backlight off ----
++	menu_note_activity( );
++
+ 	return returnCode;
+ }
+diff -urN a/RetroFE/Source/Menu/MenuMode.h b/RetroFE/Source/Menu/MenuMode.h
+--- a/RetroFE/Source/Menu/MenuMode.h	2026-12-29 19:03:18
++++ b/RetroFE/Source/Menu/MenuMode.h	2026-12-29 20:45:35
+@@ -43,6 +43,10 @@
+ #define STEP_CHANGE_VOLUME          10
+ #define STEP_CHANGE_BRIGHTNESS      10
+ 
++////------ Menu languages, taken from the FunKey launcher config ------
++#define MENU_LANG_EN                0
++#define MENU_LANG_ZH                1
++
+ ////------ Menu commands -------
+ #define SHELL_CMD_VOLUME_GET                    "volume get"
+ #define SHELL_CMD_VOLUME_SET                    "volume set"
+@@ -106,6 +110,9 @@
+     static void add_menu_zone(ENUM_MENU_TYPE menu_type);
+     static void init_menu_zones();
+     static void init_menu_system_values();
++    static const char * menu_title(ENUM_MENU_TYPE menu_type);
++    static void load_language();
++    static void rebuild_menu_zones();
+     static void menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8_t menu_confirmation, uint8_t menu_action);
+ 
+     //static SDL_Surface * hw_screen;
+@@ -144,6 +151,7 @@
+     static int aspect_ratio_factor_step;
+ 
+     static int savestate_slot;
++    static int language;
+ 
+     static Configuration *config;
+     static int indexChooseLayout;
+diff -urN a/RetroFE/Source/RetroFE.cpp b/RetroFE/Source/RetroFE.cpp
+--- a/RetroFE/Source/RetroFE.cpp	2026-12-29 19:03:18
++++ b/RetroFE/Source/RetroFE.cpp	2026-12-29 21:05:44
+@@ -38,6 +38,8 @@
+ #include <dirent.h>
+ #include <fstream>
+ #include <sstream>
++#include <cstdio>
++#include <cstdlib>
+ #include <string>
+ #include <tuple>
+ #include <vector>
+@@ -72,6 +74,109 @@
+ #endif //MENU_DEBUG
+ 
+ 
++////------ Screen blanking: turn the backlight off after a while without any input -------
++#define SCREEN_IDLE_BLANK_TIME      45.0f
++#define SCREEN_BRIGHTNESS_DEFAULT   50
++
++static bool  screenBlanked = false;
++static float screenIdleTime = 0;
++static int   screenBrightnessSaved = -1;
++
++static int screenBrightnessGet( )
++{
++    int value = -1;
++    FILE *fp = popen( "brightness get", "r" );
++
++    if ( fp )
++    {
++        char txt[32];
++        memset( txt, 0, sizeof( txt ) );
++
++        if ( fgets( txt, sizeof( txt ) - 1, fp ) )
++        {
++            value = atoi( txt );
++        }
++
++        pclose( fp );
++    }
++
++    if ( value < 0 || value > 100 )
++    {
++        value = -1;
++    }
++
++    return value;
++}
++
++static void screenBrightnessSet( int value )
++{
++    if ( value < 0 )
++    {
++        value = 0;
++    }
++
++    if ( value > 100 )
++    {
++        value = 100;
++    }
++
++    char shell_cmd[64];
++    sprintf( shell_cmd, "brightness set %d", value );
++    system( shell_cmd );
++}
++
++// Turn the backlight back on and restart the idle timer, returns true when the screen was blanked
++static bool screenWake( )
++{
++    bool woke = false;
++
++    screenIdleTime = 0;
++
++    if ( screenBlanked )
++    {
++        screenBlanked = false;
++        screenBrightnessSet( (screenBrightnessSaved >= 0) ? screenBrightnessSaved : SCREEN_BRIGHTNESS_DEFAULT );
++        Logger::write( Logger::ZONE_INFO, "RetroFE", "Backlight restored" );
++        woke = true;
++    }
++
++    return woke;
++}
++
++// Turn the backlight off once the frontend has been idle for a while
++static void screenUpdateIdle( float dt )
++{
++    if ( screenBlanked )
++    {
++        return;
++    }
++
++    /// ---- A huge delta (returning from a game) must not count as idle time ----
++    if ( dt > 1.0f )
++    {
++        dt = 1.0f;
++    }
++
++    if ( dt < 0 )
++    {
++        dt = 0;
++    }
++
++    screenIdleTime += dt;
++
++    if ( screenIdleTime < SCREEN_IDLE_BLANK_TIME )
++    {
++        return;
++    }
++
++    screenIdleTime = 0;
++    screenBrightnessSaved = screenBrightnessGet( );
++    screenBlanked = true;
++    screenBrightnessSet( 0 );
++    Logger::write( Logger::ZONE_INFO, "RetroFE", "Backlight set to 0 after being idle" );
++}
++
++
+ RetroFE::RetroFE( Configuration &c )
+     : initialized(false)
+     , initializeError(false)
+@@ -1019,6 +1124,7 @@
+             printf("Menu launched here\n");
+             res = MenuMode::launch();
+             menuMode_ = false;
++            screenWake( );
+             forceRender(true);
+ 
+             /// Clear events
+@@ -1119,6 +1225,9 @@
+                 currentPage_->update( deltaTime );
+             }
+ 
++            // ------- Blank the backlight when nothing happened for a while -------
++            screenUpdateIdle( deltaTime );
++
+             // ------- Real render here -------
+             if(mustRender_){
+                 //printf("render\n");
+@@ -1130,6 +1239,9 @@
+             }
+         }
+     }
++
++    // Never leave the frontend with the backlight turned off
++    screenWake( );
+ }
+ 
+ 
+@@ -1238,6 +1350,28 @@
+         }
+ 
+         input_.update(e);
++
++        /// ---- Any key or joystick activity wakes the screen up again ----
++        switch ( e.type )
++        {
++        case SDL_KEYDOWN:
++        case SDL_KEYUP:
++        case SDL_JOYBUTTONDOWN:
++        case SDL_JOYBUTTONUP:
++        case SDL_JOYHATMOTION:
++        case SDL_JOYAXISMOTION:
++        case SDL_MOUSEBUTTONDOWN:
++        case SDL_MOUSEMOTION:
++            /// ---- Draw the page again when the screen was blanked ----
++            if ( screenWake( ) )
++            {
++                forceRender( true );
++            }
++            break;
++
++        default:
++            break;
++        }
+     }
+ #endif
+ 
 --- a/build.sh	1970-01-01 08:00:00
-+++ b/build.sh	2026-12-17 21:44:41
++++ b/build.sh	2026-12-29 19:03:19
 @@ -0,0 +1,9 @@
 +#!/bin/bash
 +
