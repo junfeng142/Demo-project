@@ -1,6 +1,6 @@
 diff -uprN a/input.c b/input.c
---- a/input.c	2026-04-28 14:10:06.255211657 +0800
-+++ b/input.c	2026-04-28 14:32:34.145204344 +0800
+--- a/input.c	2026-12-30 20:53:17
++++ b/input.c	2026-12-30 20:53:18
 @@ -67,17 +67,17 @@ static const int g_KeyMap[][2] = {
     { SDLK_ESCAPE,    kKeyMenu },
     { SDLK_INSERT,    kKeyMenu },
@@ -23,10 +23,11 @@ diff -uprN a/input.c b/input.c
     { SDLK_KP_7,      kKeyHome },
     { SDLK_END,       kKeyEnd },
     { SDLK_KP_1,      kKeyEnd },
-@@ -330,6 +330,17 @@ PAL_KeyboardEventFilter(
+@@ -329,6 +329,17 @@ --*/
+          Filter_StepCurrentParam(-1);
        }
  #endif
-    }
++   }
 +   
 +   switch (lpEvent->key.keysym.sym) {
 +        case SDLK_HOME:
@@ -37,10 +38,146 @@ diff -uprN a/input.c b/input.c
 +        
 +        default:
 +         break;
-+   }
+    }
  }
  
- static VOID
+diff -uprN a/main.c b/main.c
+--- a/main.c	2026-12-30 20:53:17
++++ b/main.c	2026-12-30 20:53:26
+@@ -22,6 +22,16 @@
+ 
+ #include "main.h"
+ #include <setjmp.h>
++#if defined(__linux__) && !defined(__EMSCRIPTEN__)
++#include <fcntl.h>
++#include <signal.h>
++#include <stdlib.h>
++#include <string.h>
++#include <termios.h>
++#include <unistd.h>
++#include <sys/ioctl.h>
++#include <linux/kd.h>
++#endif
+ 
+ #if defined(PAL_HAS_GIT_REVISION)
+ # undef PAL_GIT_REVISION
+@@ -33,6 +43,95 @@ char gExecutablePath[PAL_MAX_PATH];
+ 
+ char gExecutablePath[PAL_MAX_PATH];
+ 
++#if defined(__linux__) && !defined(__EMSCRIPTEN__)
++
++/*
++ * The game paints the frames itself, but the text console of the device still
++ * owns the keyboard: every key press is translated into a character, echoed by
++ * the tty and the console repaints its text on top of the game, so the
++ * terminal pops up as soon as a key is pressed.
++ * Take the console away from the terminal (graphics mode, no key translation)
++ * while the game runs, and hand it back when the game quits.
++ */
++static int g_iConsoleFd = -1;
++static int g_iConsoleTermiosSaved = 0;
++static struct termios g_ConsoleTermios;
++
++static VOID
++PAL_ReleaseConsole(
++   VOID
++)
++{
++   if (g_iConsoleFd < 0) return;
++
++   if (g_iConsoleTermiosSaved)
++   {
++      tcsetattr(g_iConsoleFd, TCSANOW, &g_ConsoleTermios);
++      g_iConsoleTermiosSaved = 0;
++   }
++   // give the console back to the terminal
++   ioctl(g_iConsoleFd, KDSETMODE, KD_TEXT);
++   ioctl(g_iConsoleFd, KDSKBMODE, K_XLATE);
++   close(g_iConsoleFd);
++   g_iConsoleFd = -1;
++}
++
++static VOID
++PAL_ConsoleSignalHandler(
++   int sig
++)
++{
++   PAL_ReleaseConsole();
++   signal(sig, SIG_DFL);
++   raise(sig);
++}
++
++static VOID
++PAL_GrabConsole(
++   VOID
++)
++{
++   static const char *const szDevices[] = { "/dev/tty0", "/dev/tty", "/dev/console" };
++   int fd = -1;
++   unsigned int i;
++   struct termios tio;
++
++   if (g_iConsoleFd >= 0) return;
++
++   // a graphical session owns the screen, there is no text console to take
++   if (getenv("DISPLAY") != NULL || getenv("WAYLAND_DISPLAY") != NULL) return;
++
++   for (i = 0; i < sizeof(szDevices) / sizeof(szDevices[0]); i++)
++   {
++      fd = open(szDevices[i], O_RDWR | O_NOCTTY);
++      if (fd >= 0) break;
++   }
++   if (fd < 0) return;
++
++   // the console stops drawing its text, the game owns the screen now
++   ioctl(fd, KDSETMODE, KD_GRAPHICS);
++   // the keyboard stops producing characters, so nothing can be echoed
++   if (ioctl(fd, KDSKBMODE, K_OFF) != 0)
++   {
++      // fallback for a console which does not support K_OFF
++      if (tcgetattr(fd, &tio) == 0)
++      {
++         g_ConsoleTermios = tio;
++         g_iConsoleTermiosSaved = 1;
++         tio.c_lflag &= ~(ICANON | ECHO);
++         tio.c_iflag &= ~(IXON | ICRNL);
++         tcsetattr(fd, TCSANOW, &tio);
++      }
++   }
++   g_iConsoleFd = fd;
++   atexit(PAL_ReleaseConsole);
++   signal(SIGINT, PAL_ConsoleSignalHandler);
++   signal(SIGTERM, PAL_ConsoleSignalHandler);
++   signal(SIGHUP, PAL_ConsoleSignalHandler);
++}
++
++#endif
++
+ #define BITMAPNUM_SPLASH_UP         (gConfig.fIsWIN95 ? 0x03 : 0x26)
+ #define BITMAPNUM_SPLASH_DOWN       (gConfig.fIsWIN95 ? 0x04 : 0x27)
+ #define SPRITENUM_SPLASH_TITLE      0x47
+@@ -482,6 +581,9 @@ --*/
+    {
+ 	   // A longjmp is made, should exit here
+ 	   SDL_Quit();
++#if defined(__linux__) && !defined(__EMSCRIPTEN__)
++	   PAL_ReleaseConsole();
++#endif
+ 	   UTIL_Platform_Quit();
+ 	   return g_exit_code;
+    }
+@@ -525,6 +627,10 @@ --*/
+    // Initialize everything
+    //
+    PAL_Init();
++
++#if defined(__linux__) && !defined(__EMSCRIPTEN__)
++   PAL_GrabConsole();
++#endif
+ #endif
+ 
+ #if !defined(UNIT_TEST)
 diff -uprN a/unix/Makefile b/unix/Makefile
 --- a/unix/Makefile	2026-04-28 13:04:01.715233166 +0800
 +++ b/unix/Makefile	2026-04-28 13:46:44.315219263 +0800

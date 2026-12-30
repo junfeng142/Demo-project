@@ -19,8 +19,8 @@ diff -uprN a/build_opk.sh b/build_opk.sh
 +/opt/mmiyoo/bin/arm-linux-gnueabihf-strip flare -o _opk/flare
 +mksquashfs ./_opk/* ../_opk/flare_funkey-s.opk -all-root -no-xattrs -noappend -no-exports
 diff -uprN a/font_settings.txt b/font_settings.txt
---- a/font_settings.txt	1970-01-01 08:00:00.000000000 +0800
-+++ b/font_settings.txt	2026-04-27 19:30:25.454758922 +0800
+--- a/font_settings.txt	1970-01-01 08:00:00
++++ b/font_settings.txt	2026-12-30 21:23:46
 @@ -0,0 +1,51 @@
 +# Only .ttf files are supported, due to limitations in SDL_ttf
 +# The font must be placed in /fonts
@@ -74,8 +74,8 @@ diff -uprN a/font_settings.txt b/font_settings.txt
 +style=zh_TW,unifont-10.0.06.ttf,22,1
 +
 diff -uprN a/mods/default/engine/default_keybindings.txt b/mods/default/engine/default_keybindings.txt
---- a/mods/default/engine/default_keybindings.txt	1970-01-01 08:00:00.000000000 +0800
-+++ b/mods/default/engine/default_keybindings.txt	2026-04-27 18:40:56.134720126 +0800
+--- a/mods/default/engine/default_keybindings.txt	1970-01-01 08:00:00
++++ b/mods/default/engine/default_keybindings.txt	2026-12-30 21:23:46
 @@ -0,0 +1,67 @@
 +# Keybindings
 +# FORMAT: {ACTION}={BIND},{TYPE}
@@ -145,8 +145,8 @@ diff -uprN a/mods/default/engine/default_keybindings.txt b/mods/default/engine/d
 +aim_right=4,3
 +developer_menu=62,0
 diff -uprN a/mods/default/engine/default_settings.txt b/mods/default/engine/default_settings.txt
---- a/mods/default/engine/default_settings.txt	1970-01-01 08:00:00.000000000 +0800
-+++ b/mods/default/engine/default_settings.txt	2026-04-27 18:34:47.724715313 +0800
+--- a/mods/default/engine/default_settings.txt	1970-01-01 08:00:00
++++ b/mods/default/engine/default_settings.txt	2026-12-30 21:23:46
 @@ -0,0 +1,80 @@
 +## flare-engine settings file ##
 +# One time flag for initial movement type dialog | 0 = show dialog, 1 = no dialog
@@ -228,14 +228,28 @@ diff -uprN a/mods/default/engine/default_settings.txt b/mods/default/engine/defa
 +
 +# automatically equip items. 1 enable, 0 disable
 +auto_equip=1
+diff -uprN a/mods.txt b/mods.txt
+--- a/mods.txt	1970-01-01 08:00:00
++++ b/mods.txt	2026-12-30 21:23:46
+@@ -0,0 +1,4 @@
++# Mods lower on the list will overwrite data in the entries higher on the list
++
++fantasycore
++empyrean_campaign
 diff -uprN a/src/SDLSoftwareRenderDevice.cpp b/src/SDLSoftwareRenderDevice.cpp
---- a/src/SDLSoftwareRenderDevice.cpp	2026-04-27 10:59:46.356696104 +0800
-+++ b/src/SDLSoftwareRenderDevice.cpp	2026-04-27 19:19:16.014750175 +0800
-@@ -405,18 +405,44 @@ Image* SDLSoftwareRenderDevice::renderTe
+--- a/src/SDLSoftwareRenderDevice.cpp	2026-12-30 21:23:42
++++ b/src/SDLSoftwareRenderDevice.cpp	2026-12-30 21:23:46
+@@ -404,19 +404,45 @@ Image* SDLSoftwareRenderDevice::renderTextToImage(Font
+ Image* SDLSoftwareRenderDevice::renderTextToImage(FontStyle* font_style, const std::string& text, const Color& color, bool blended) {
  	SDLSoftwareImage *image = new SDLSoftwareImage(this);
  	if (!image) return NULL;
- 
+-
 -	SDL_Color _color = color;
+ 
+-	if (blended)
+-		image->surface = TTF_RenderUTF8_Blended(static_cast<SDLFontStyle *>(font_style)->ttfont, text.c_str(), _color);
+-	else
+-		image->surface = TTF_RenderUTF8_Solid(static_cast<SDLFontStyle *>(font_style)->ttfont, text.c_str(), _color);
 +	SDL_Color _color = { color.r, color.g, color.b, color.a };
 +    SDL_Surface *temp = NULL;
 +    
@@ -243,7 +257,9 @@ diff -uprN a/src/SDLSoftwareRenderDevice.cpp b/src/SDLSoftwareRenderDevice.cpp
 +        temp = TTF_RenderUTF8_Blended(static_cast<SDLFontStyle *>(font_style)->ttfont, text.c_str(), _color);
 +    else
 +        temp = TTF_RenderUTF8_Solid(static_cast<SDLFontStyle *>(font_style)->ttfont, text.c_str(), _color);
-+
+ 
+-	if (image->surface)
+-		return image;
 +    if (temp) {
 +        // 创建 RGB565 表面
 +        if (screen) {
@@ -272,14 +288,6 @@ diff -uprN a/src/SDLSoftwareRenderDevice.cpp b/src/SDLSoftwareRenderDevice.cpp
 +        }
 +    }
  
--	if (blended)
--		image->surface = TTF_RenderUTF8_Blended(static_cast<SDLFontStyle *>(font_style)->ttfont, text.c_str(), _color);
--	else
--		image->surface = TTF_RenderUTF8_Solid(static_cast<SDLFontStyle *>(font_style)->ttfont, text.c_str(), _color);
--
--	if (image->surface)
--		return image;
--
 -	delete image;
 -	return NULL;
 +    delete image;
@@ -287,27 +295,12 @@ diff -uprN a/src/SDLSoftwareRenderDevice.cpp b/src/SDLSoftwareRenderDevice.cpp
  }
  
  void SDLSoftwareRenderDevice::drawPixel(int x, int y, const Color& color) {
-@@ -573,23 +599,31 @@ Image *SDLSoftwareRenderDevice::createIm
+@@ -573,23 +599,31 @@ Image *SDLSoftwareRenderDevice::createImage(int width,
  	if (!image)
  		return NULL;
  
 -	Uint32 rmask, gmask, bmask, amask;
 -	Utils::setSDL_RGBA(&rmask, &gmask, &bmask, &amask);
--
--	image->surface = SDL_CreateRGBSurface(0, width, height, BITS_PER_PIXEL, rmask, gmask, bmask, amask);
--
--	if(image->surface == NULL) {
--		Utils::logError("SDLSoftwareRenderDevice: CreateRGBSurface failed: %s", SDL_GetError());
--		delete image;
--		return NULL;
--	}
--
--	// optimize
--	SDL_Surface *cleanup = image->surface;
--	image->surface = SDL_ConvertSurfaceFormat(cleanup, SDL_PIXELFORMAT_ARGB8888, 0);
--	SDL_FreeSurface(cleanup);
--
--	return image;
 +    if (screen) {
 +        image->surface = SDL_CreateRGBSurface(0, width, height, 
 +                                              screen->format->BitsPerPixel,
@@ -322,13 +315,26 @@ diff -uprN a/src/SDLSoftwareRenderDevice.cpp b/src/SDLSoftwareRenderDevice.cpp
 +        image->surface = SDL_CreateRGBSurface(0, width, height, 16, 
 +                                               rmask, gmask, bmask, 0);
 +    }
-+
+ 
+-	image->surface = SDL_CreateRGBSurface(0, width, height, BITS_PER_PIXEL, rmask, gmask, bmask, amask);
 +    if(image->surface == NULL) {
 +        Utils::logError("SDLSoftwareRenderDevice: CreateRGBSurface failed: %s", SDL_GetError());
 +        delete image;
 +        return NULL;
 +    }
-+
+ 
+-	if(image->surface == NULL) {
+-		Utils::logError("SDLSoftwareRenderDevice: CreateRGBSurface failed: %s", SDL_GetError());
+-		delete image;
+-		return NULL;
+-	}
+-
+-	// optimize
+-	SDL_Surface *cleanup = image->surface;
+-	image->surface = SDL_ConvertSurfaceFormat(cleanup, SDL_PIXELFORMAT_ARGB8888, 0);
+-	SDL_FreeSurface(cleanup);
+-
+-	return image;
 +    // 设置透明色（黑色）
 +    SDL_SetColorKey(image->surface, SDL_TRUE, 0);
 +    
@@ -336,3 +342,123 @@ diff -uprN a/src/SDLSoftwareRenderDevice.cpp b/src/SDLSoftwareRenderDevice.cpp
  }
  
  void SDLSoftwareRenderDevice::setGamma(float g) {
+diff -uprN a/src/main.cpp b/src/main.cpp
+--- a/src/main.cpp	2026-12-30 21:23:42
++++ b/src/main.cpp	2026-12-30 21:23:55
+@@ -24,6 +24,15 @@ FLARE.  If not, see http://www.gnu.org/licenses/
+ #include <cmath>
+ #include <ctime>
+ #include <limits.h>
++#if defined(__linux__) && !defined(__EMSCRIPTEN__)
++#include <fcntl.h>
++#include <signal.h>
++#include <stdlib.h>
++#include <termios.h>
++#include <unistd.h>
++#include <sys/ioctl.h>
++#include <linux/kd.h>
++#endif
+ 
+ #include "AnimationManager.h"
+ #include "CombatText.h"
+@@ -72,6 +81,78 @@ bool init_finished = false;
+ #include "PlatformLinux.cpp"
+ #endif
+ 
++#if defined(__linux__) && !defined(__EMSCRIPTEN__)
++
++/*
++ * FLARE paints the frames itself, but the text console of the device still owns
++ * the keyboard: every key press is translated into a character, echoed by the
++ * tty and the console repaints its text on top of the game, so the terminal pops
++ * up as soon as a key is pressed.
++ * Take the console away from the terminal (graphics mode, no key translation)
++ * while the game runs, and hand it back when the game quits.
++ */
++static int g_consoleFd = -1;
++static int g_consoleTermiosSaved = 0;
++static struct termios g_consoleTermios;
++
++static void releaseConsole() {
++	if (g_consoleFd < 0) return;
++
++	if (g_consoleTermiosSaved) {
++		tcsetattr(g_consoleFd, TCSANOW, &g_consoleTermios);
++		g_consoleTermiosSaved = 0;
++	}
++	// give the console back to the terminal
++	ioctl(g_consoleFd, KDSETMODE, KD_TEXT);
++	ioctl(g_consoleFd, KDSKBMODE, K_XLATE);
++	close(g_consoleFd);
++	g_consoleFd = -1;
++}
++
++static void consoleSignalHandler(int sig) {
++	releaseConsole();
++	signal(sig, SIG_DFL);
++	raise(sig);
++}
++
++static void grabConsole() {
++	static const char *const devices[] = { "/dev/tty0", "/dev/tty", "/dev/console" };
++	int fd = -1;
++	struct termios tio;
++
++	if (g_consoleFd >= 0) return;
++
++	// a graphical session owns the screen, there is no text console to take
++	if (getenv("DISPLAY") != NULL || getenv("WAYLAND_DISPLAY") != NULL) return;
++
++	for (unsigned int i = 0; i < sizeof(devices) / sizeof(devices[0]); ++i) {
++		fd = open(devices[i], O_RDWR | O_NOCTTY);
++		if (fd >= 0) break;
++	}
++	if (fd < 0) return;
++
++	// the console stops drawing its text, the game owns the screen now
++	ioctl(fd, KDSETMODE, KD_GRAPHICS);
++	// the keyboard stops producing characters, so nothing can be echoed
++	if (ioctl(fd, KDSKBMODE, K_OFF) != 0) {
++		// fallback for a console which does not support K_OFF
++		if (tcgetattr(fd, &tio) == 0) {
++			g_consoleTermios = tio;
++			g_consoleTermiosSaved = 1;
++			tio.c_lflag &= ~(ICANON | ECHO);
++			tio.c_iflag &= ~(IXON | ICRNL);
++			tcsetattr(fd, TCSANOW, &tio);
++		}
++	}
++	g_consoleFd = fd;
++	atexit(releaseConsole);
++	signal(SIGINT, consoleSignalHandler);
++	signal(SIGTERM, consoleSignalHandler);
++	signal(SIGHUP, consoleSignalHandler);
++}
++
++#endif
++
+ /**
+  * Game initialization.
+  */
+@@ -100,6 +181,10 @@ static void init(const CmdLineArgs& cmd_line_args) {
+ 		Utils::logErrorDialog("main: Could not initialize SDL: %s", SDL_GetError());
+ 		Utils::Exit(1);
+ 	}
++
++#if defined(__linux__) && !defined(__EMSCRIPTEN__)
++	grabConsole();
++#endif
+ 
+ 	// Shared Resources set-up
+ 
+@@ -288,6 +373,10 @@ static void cleanup() {
+ 	delete render_device;
+ 
+ 	SDL_Quit();
++
++#if defined(__linux__) && !defined(__EMSCRIPTEN__)
++	releaseConsole();
++#endif
+ }
+ 
+ std::string parseArg(const std::string &arg) {
