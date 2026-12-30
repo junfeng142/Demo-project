@@ -1,4 +1,4 @@
-diff -urN a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launcher.cpp
+diff -urN -x Page.cpp a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launcher.cpp
 --- a/RetroFE/Source/Execute/Launcher.cpp	2026-12-29 19:03:18
 +++ b/RetroFE/Source/Execute/Launcher.cpp	2026-12-29 19:03:19
 @@ -165,6 +165,78 @@
@@ -80,7 +80,7 @@ diff -urN a/RetroFE/Source/Execute/Launcher.cpp b/RetroFE/Source/Execute/Launche
  std::string Launcher::replaceVariables(std::string str,
                                         std::string itemFilePath,
                                         std::string itemName,
-diff -urN a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher.h
+diff -urN -x Page.cpp a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher.h
 --- a/RetroFE/Source/Execute/Launcher.h	2026-12-29 19:03:18
 +++ b/RetroFE/Source/Execute/Launcher.h	2026-12-29 19:03:19
 @@ -26,6 +26,7 @@
@@ -91,7 +91,7 @@ diff -urN a/RetroFE/Source/Execute/Launcher.h b/RetroFE/Source/Execute/Launcher.
  
  private:
      std::string replaceString(
-diff -urN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp
+diff -urN -x Page.cpp a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp
 --- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-29 19:03:18
 +++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp	2026-12-29 19:03:19
 @@ -27,7 +27,6 @@
@@ -1408,7 +1408,7 @@ diff -urN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.cpp b/Retr
 +    
      return false;
  }
-diff -urN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h
+diff -urN -x Page.cpp a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h
 --- a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-29 19:03:18
 +++ b/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h	2026-12-29 19:03:19
 @@ -38,6 +38,7 @@
@@ -1428,9 +1428,9 @@ diff -urN a/RetroFE/Source/Graphics/Component/ReloadableScrollingText.h b/RetroF
 +    int                      renderedWidth_;  // 渲染宽度
 +    int                      renderedHeight_; // 渲染高度
  };
-diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source/Graphics/Component/ScrollingList.cpp
+diff -urN -x Page.cpp a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source/Graphics/Component/ScrollingList.cpp
 --- a/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-29 19:03:18
-+++ b/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-29 19:03:19
++++ b/RetroFE/Source/Graphics/Component/ScrollingList.cpp	2026-12-30 12:15:21
 @@ -23,6 +23,7 @@
  #include "../Animate/TweenTypes.h"
  #include "../Font.h"
@@ -1515,7 +1515,7 @@ diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source
      }
  
      if ( t )
-@@ -765,10 +805,47 @@
+@@ -765,11 +805,48 @@
  }
  
  
@@ -1539,7 +1539,7 @@ diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source
  {
  
      if ( components_.size(  ) == 0 ) return;
-+
+ 
 +    /* Draw the selection highlight at the live position of the selected
 +     * component. During a carousel scroll that component tweens in from the
 +     * neighbouring slot, so the highlight follows the text as it slides. */
@@ -1560,12 +1560,35 @@ diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.cpp b/RetroFE/Source
 +            selectionHighlight_->draw(  );
 +        }
 +    }
- 
++
      for ( unsigned int i = 0; i < components_.size(  ); ++i )
      {
-diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.h b/RetroFE/Source/Graphics/Component/ScrollingList.h
+         Component *c = components_.at( i );
+@@ -789,6 +866,21 @@
+     }
+ 
+     return true;
++}
++
++
++bool ScrollingList::mustRender(  )
++{
++    /* A selected name that is scrolling asks for the frames it needs, but it
++     * must not report the page as busy: RetroFE only handles key presses while
++     * the page is idle. */
++    for ( unsigned int i = 0; i < components_.size(  ); ++i )
++    {
++        Component *c = components_.at( i );
++        if ( c && c->mustRender(  ) ) return true;
++    }
++
++    return Component::mustRender(  );
+ }
+ 
+ 
+diff -urN -x Page.cpp a/RetroFE/Source/Graphics/Component/ScrollingList.h b/RetroFE/Source/Graphics/Component/ScrollingList.h
 --- a/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-29 19:03:18
-+++ b/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-29 19:03:19
++++ b/RetroFE/Source/Graphics/Component/ScrollingList.h	2026-12-30 12:15:21
 @@ -27,6 +27,7 @@
  
  class Configuration;
@@ -1574,7 +1597,15 @@ diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.h b/RetroFE/Source/G
  
  class ScrollingList : public Component
  {
-@@ -93,6 +94,8 @@
+@@ -75,6 +76,7 @@
+     void letterChange( bool increment );
+     void random( );
+     bool isIdle( );
++    bool mustRender( );
+     bool getScrollDirectionForward( );
+     float getScrollPeriod( );
+     unsigned int getScrollOffsetIndex( );
+@@ -93,6 +95,8 @@
      bool horizontalScroll;
      void deallocateSpritePoints( );
      void allocateSpritePoints( );
@@ -1583,7 +1614,7 @@ diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.h b/RetroFE/Source/G
      void resetScrollPeriod( );
      void updateScrollPeriod( );
      void scroll( bool forward );
-@@ -129,5 +132,12 @@
+@@ -129,5 +133,12 @@
  
      std::vector<Item *>     *items_;
      std::vector<Component *> components_;
@@ -1596,9 +1627,9 @@ diff -urN a/RetroFE/Source/Graphics/Component/ScrollingList.h b/RetroFE/Source/G
 +    float   listScrollEndTime_;
  
  };
-diff -urN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/Component/Text.h
+diff -urN -x Page.cpp a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/Component/Text.h
 --- a/RetroFE/Source/Graphics/Component/Text.h	2026-12-29 19:03:18
-+++ b/RetroFE/Source/Graphics/Component/Text.h	2026-12-29 19:03:19
++++ b/RetroFE/Source/Graphics/Component/Text.h	2026-12-30 12:14:23
 @@ -37,10 +37,29 @@
      void     deInitializeFonts( );
      void     initializeFonts( );
@@ -1607,7 +1638,7 @@ diff -urN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/C
 +    void     setListScroll( float speed, float startTime, float endTime );
 +    void     setListSelected( bool selected );
 +    void     update( float dt );
-+    bool     isIdle( );
++    bool     mustRender( );
  
  private:
      std::string textData_;
@@ -1629,7 +1660,7 @@ diff -urN a/RetroFE/Source/Graphics/Component/Text.h b/RetroFE/Source/Graphics/C
 +    float        listClipHeight();
 +    SDL_Surface* renderedText_;
  };
-diff -urN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
+diff -urN -x Page.cpp a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
 --- a/RetroFE/Source/Menu/MenuMode.cpp	2026-12-29 19:03:18
 +++ b/RetroFE/Source/Menu/MenuMode.cpp	2026-12-29 21:05:44
 @@ -2,6 +2,8 @@
@@ -2255,7 +2286,7 @@ diff -urN a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
 +
  	return returnCode;
  }
-diff -urN a/RetroFE/Source/Menu/MenuMode.h b/RetroFE/Source/Menu/MenuMode.h
+diff -urN -x Page.cpp a/RetroFE/Source/Menu/MenuMode.h b/RetroFE/Source/Menu/MenuMode.h
 --- a/RetroFE/Source/Menu/MenuMode.h	2026-12-29 19:03:18
 +++ b/RetroFE/Source/Menu/MenuMode.h	2026-12-29 20:45:35
 @@ -43,6 +43,10 @@
@@ -2287,7 +2318,7 @@ diff -urN a/RetroFE/Source/Menu/MenuMode.h b/RetroFE/Source/Menu/MenuMode.h
  
      static Configuration *config;
      static int indexChooseLayout;
-diff -urN a/RetroFE/Source/RetroFE.cpp b/RetroFE/Source/RetroFE.cpp
+diff -urN -x Page.cpp a/RetroFE/Source/RetroFE.cpp b/RetroFE/Source/RetroFE.cpp
 --- a/RetroFE/Source/RetroFE.cpp	2026-12-29 19:03:18
 +++ b/RetroFE/Source/RetroFE.cpp	2026-12-29 21:05:44
 @@ -38,6 +38,8 @@

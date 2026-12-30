@@ -189,17 +189,17 @@ void Text::update( float dt )
 }
 
 
-bool Text::isIdle( )
+bool Text::mustRender( )
 {
-    /* A scrolling entry has to keep the page busy while it moves. Without
-     * this the page is considered idle, RetroFE stops redrawing and the
-     * name looks frozen even though the scroll offset keeps changing. */
-    if ( listMode_ && listSelected_ && listScrollPhase_ != 0 )
+    /* RetroFE only redraws the page while it is idle because of this
+     * function, never because of isIdle(): the page has to stay idle so
+     * key presses keep being handled while a name is scrolling. */
+    if ( listMode_ && listSelected_ && ( listScrollPhase_ == 1 || listScrollPhase_ == 3 ) )
     {
-        return false;
+        return true;
     }
 
-    return Component::isIdle( );
+    return Component::mustRender( );
 }
 
 
