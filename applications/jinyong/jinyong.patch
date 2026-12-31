@@ -140,20 +140,136 @@ diff -uprN a/src/jymain.c b/src/jymain.c
  
  SDL_Surface* g_Surface=NULL;    // 游戏使用的视频表面
  SDL_Surface* g_RealSurface=NULL;    // 游戏使用的视频表面
+@@ -80,8 +80,7 @@ static const struct luaL_reg jylib [] =
+ 
+   {"LoadPicture", HAPI_LoadPicture},
+ 
+-  //{"PlayMIDI", HAPI_PlayMIDI},
+-  {"PlayMIDI", HAPI_PlayWAV},
++  {"PlayMIDI", HAPI_PlayMIDI},
+   {"PlayWAV", HAPI_PlayWAV},
+   {"PlayMPEG", HAPI_PlayMPEG},
+ 
+diff -uprN a/src/luafun.c b/src/luafun.c
+--- a/src/luafun.c	2026-12-31 19:16:18
++++ b/src/luafun.c	2026-12-31 19:16:36
+@@ -196,7 +196,6 @@ int HAPI_PlayMIDI(lua_State *pL)
+ {
+   const char *filename=lua_tostring(pL,1);
+ 
+-  printf("%s, %s\n", __func__, filename);
+   JY_PlayMIDI(filename);
+   return 0;
+ }
 diff -uprN a/src/sdlfun.c b/src/sdlfun.c
---- a/src/sdlfun.c	2026-03-23 09:28:12.055966709 +0800
-+++ b/src/sdlfun.c	2026-03-23 09:28:46.325967022 +0800
-@@ -177,11 +177,11 @@ int InitGame(void)
+--- a/src/sdlfun.c	2026-12-31 19:16:18
++++ b/src/sdlfun.c	2026-12-31 19:16:36
+@@ -3,7 +3,10 @@ static Mix_Music *currentMusic=NULL;
+ #define WAVNUM    5
+ #define RECTNUM   20
  
-   if(g_FullScreen == 0)
-   {
--    g_RealSurface = SDL_SetVideoMode(320, 240, 16, SDL_HWSURFACE);
-+    g_RealSurface = SDL_SetVideoMode(240, 240, 16, SDL_HWSURFACE);
+-static Mix_Music *currentMusic=NULL;
++#define MUSIC_CHANNEL  0
++static Mix_Chunk *MusicChunk=NULL;
++static int MusicChannel=-1;
++static char currentMusicFile[255]={0};
+ static Mix_Chunk *WavChunk[WAVNUM];
+ static int currentWav=0;
+ static SDL_Rect ClipRect[RECTNUM];
+@@ -125,6 +128,9 @@ int InitSDL(void)
+     JY_Error("Couldn't initialize SDL_Mixer: %s\n", SDL_GetError());
+     g_EnableSound = 0;
    }
-   else
-   {
--    g_RealSurface = SDL_SetVideoMode(320, 240, g_ScreenBpp, SDL_HWSURFACE | SDL_DOUBLEBUF | SDL_FULLSCREEN);
-+    g_RealSurface = SDL_SetVideoMode(240, 240, g_ScreenBpp, SDL_HWSURFACE | SDL_DOUBLEBUF | SDL_FULLSCREEN);
++
++  //0号声道固定留给背景音乐，音效不会抢占它
++  Mix_ReserveChannels(MUSIC_CHANNEL+1);
+   currentWav=0;
+ 
+   for(i=0; i<WAVNUM; i++) {
+@@ -388,46 +394,71 @@ int JY_PlayMIDI(const char *filename)
+ 
+ int JY_PlayMIDI(const char *filename)
+ {
+-  static char currentfile[255]={0};
+-
+   if(g_EnableSound==0) {
+     return 1;
    }
  
-   if(g_RealSurface == NULL) {
++  if(filename == NULL)
++  {
++    filename = "";
++  }
++
++  //空文件名表示停止当前的背景音乐
+   if(strlen(filename) == 0)
+   {
+     StopMIDI();
+-    strcpy(currentfile,filename);
+     return 0;
+   }
+ 
+-  if(strcmp(currentfile, filename) == 0){ //与当前播放文件相同，直接返回
++  //同一首音乐正在播放，直接返回，避免叠加播放
++  if(MusicChannel >= 0 && strcmp(currentMusicFile, filename) == 0 && Mix_Playing(MusicChannel))
++  {
+     return 0;
+   }
++
++  //同时只允许一首背景音乐，切换前先停掉旧的
+   StopMIDI();
+-  currentMusic = Mix_LoadMUS(filename);
+ 
+-  if(currentMusic==NULL)
++  MusicChunk = Mix_LoadWAV(filename);
++
++  if(MusicChunk==NULL)
+   {
+     JY_Error("Open music file %s failed!",filename);
+     return 1;
+   }
+ 
+-  Mix_VolumeMusic(g_MusicVolume);
+-  Mix_PlayMusic(currentMusic, -1);
+-  strcpy(currentfile, filename);
++  Mix_VolumeChunk(MusicChunk, g_MusicVolume);
++  MusicChannel = Mix_PlayChannel(MUSIC_CHANNEL, MusicChunk, -1);
++
++  if(MusicChannel < 0)
++  {
++    JY_Error("Play music file %s failed!",filename);
++    Mix_FreeChunk(MusicChunk);
++    MusicChunk = NULL;
++    return 1;
++  }
++
++  strncpy(currentMusicFile, filename, sizeof(currentMusicFile)-1);
++  currentMusicFile[sizeof(currentMusicFile)-1] = '\0';
+   return 0;
+ }
+ 
+-//停止音效
++//停止背景音乐
+ int StopMIDI()
+ {
+-  if(currentMusic!=NULL)
+-  {
+-    Mix_HaltMusic();
+-    Mix_FreeMusic(currentMusic);
+-    currentMusic=NULL;
++  if(MusicChannel >= 0)
++  {
++    Mix_HaltChannel(MusicChannel);
++    MusicChannel = -1;
++  }
++
++  if(MusicChunk!=NULL)
++  {
++    Mix_FreeChunk(MusicChunk);
++    MusicChunk=NULL;
+   }
++
++  currentMusicFile[0] = '\0';
+   return 0;
+ }
+ 
